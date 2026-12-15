@@ -3,6 +3,7 @@
 var TABLES = {
   Users: ['username','name','role','salt','hash','must','active','links','ver'],
   Students: ['id','first','last','cls','active'],
+  StudentIds: ['id','first','last','cls'],
   Attendance: ['date','cls','marks','by','at'],
   Assessments: ['id','cls','subject','term','type','title','max','date','marks','by','at'],
   Comments: ['sid','subject','term','text','by','at'],
@@ -17,7 +18,24 @@ function fail(m){ var e = new Error(m); e.user = true; throw e; }
 function str(v, max, name){ v = String(v == null ? '' : v).trim(); if (!v) fail('Enter ' + name + '.'); if (v.length > max) fail('That ' + name + ' is too long.'); return v; }
 function isDate(d){ return /^\d{4}-\d\d-\d\d$/.test(d) && !isNaN(Date.parse(d)) && new Date(d).toISOString().slice(0,10) === d; }
 function parse(s){ try { return JSON.parse(s) || {}; } catch (e) { return {}; } }
-function normClass(c){ return String(c || '').toUpperCase().replace(/\s+/g,'').slice(0,12); }
+function normClass(c){ return String(c || '').toUpperCase().replace(/[;:]/g,' ').replace(/\s+/g,' ').trim().slice(0,24).replace(/^([A-Z]{2,})(\d)/,'$1 $2').replace(/(\d) ([A-Z])$/,'$1$2').replace(/^([A-Z])([A-Z]+)(?= )/, function(m,a,b){ return a + b.toLowerCase(); }); }
+function isClass(c){ return /^(Form|Year) \S/.test(c); }
+function dist(a, b){ var p = [], i, j; for (j = 0; j <= b.length; j++) p[j] = j; for (i = 1; i <= a.length; i++) { var q = [i]; for (j = 1; j <= b.length; j++) q[j] = Math.min(p[j] + 1, q[j-1] + 1, p[j-1] + (a[i-1] === b[j-1] ? 0 : 1)); p = q; } return p[b.length]; }
+// Keeps each student's ID with the right name when the form tabs are edited, sorted or pasted over.
+// rows come from the form tabs; reg is what each ID was last known as. Returns true if anything changed.
+function matchIds(rows, reg, nextId){
+  var low = function(v){ return String(v || '').trim().toLowerCase().replace(/\s+/g,' '); }, by = {}, used = {}, changed = false, left = [];
+  var near = function(a, b){ return a === b || (a && b && dist(a, b) <= 2 && dist(a, b) * 2 < Math.max(a.length, b.length)); };
+  reg.forEach(function(g){ by[g.id] = g; });
+  var same = function(r, g){ return low(r.first) === low(g.first) && low(r.last) === low(g.last); };
+  rows.forEach(function(r){ var g = by[r.id]; if (r.id && g && !used[r.id] && same(r, g)) used[r.id] = 1; else left.push(r); });
+  // a name that moved away from its own ID (for example after sorting) gets its ID back
+  left = left.filter(function(r){ var g = reg.filter(function(x){ return !used[x.id] && x.cls === r.cls && same(r, x); })[0]; if (!g) return true; used[g.id] = 1; if (r.id !== g.id) { r.id = g.id; r._new = true; changed = true; } return false; });
+  left.forEach(function(r){ var g = by[r.id];
+    if (g && !used[r.id] && near(low(r.first), low(g.first)) && (near(low(r.last), low(g.last)) || !low(g.last))) { used[r.id] = 1; return; } // spelling fix
+    r.id = nextId(); r._new = true; changed = true; used[r.id] = 1; });
+  return changed;
+}
 function gradeOf(p){ for (var i = 0; i < GRADES.length; i++) if (p >= GRADES[i][1]) return GRADES[i][0]; return 'E'; }
 
 function makeApi(E){
@@ -134,9 +152,9 @@ function makeApi(E){
     addStudents: function(q, me){ return E.lock(function(){ var all = E.rows('Students'), n = all.reduce(function(m, s){ return Math.max(m, +s.id.slice(1) || 0); }, 0), seen = {}, out = [], skip = 0;
       all.forEach(function(s){ seen[(s.first + '|' + s.last + '|' + s.cls).toLowerCase()] = 1; });
       if (!q.list || !q.list.length) fail('Add at least one student.'); if (q.list.length > 300) fail('Add at most 300 students at a time.');
-      q.list.forEach(function(x){ var r = { first: str(x.first, 40, 'first name'), last: String(x.last || '').trim().slice(0, 40), cls: normClass(x.cls), active: '1' }; if (!r.cls) fail('Enter a class for ' + r.first + '.'); var k = (r.first + '|' + r.last + '|' + r.cls).toLowerCase(); if (seen[k]) { skip++; return; } seen[k] = 1; n++; r.id = 'S' + ('000' + n).slice(-4); out.push(r); });
+      q.list.forEach(function(x){ var r = { first: str(x.first, 40, 'first name'), last: String(x.last || '').trim().slice(0, 40), cls: normClass(x.cls), active: '1' }; if (!isClass(r.cls)) fail('Write the class for ' + r.first + ' like this: Form 5A.'); var k = (r.first + '|' + r.last + '|' + r.cls).toLowerCase(); if (seen[k]) { skip++; return; } seen[k] = 1; n++; r.id = E.nextId ? E.nextId() : 'S' + ('000' + n).slice(-4); out.push(r); });
       if (out.length) E.add('Students', out); log(me, 'addStudents', String(out.length)); return { added: out.length, skipped: skip }; }); },
-    saveStudent: function(q, me){ return E.lock(function(){ var s = find('Students', function(r){ return r.id === q.id; })[0]; if (!s) fail('That student was not found.'); s.first = str(q.first, 40, 'first name'); s.last = String(q.last || '').trim().slice(0, 40); s.cls = normClass(q.cls); if (!s.cls) fail('Enter a class.'); s.active = q.active === false ? '0' : '1'; E.set('Students', s); log(me, 'saveStudent', s.id); return {}; }); },
+    saveStudent: function(q, me){ return E.lock(function(){ var s = find('Students', function(r){ return r.id === q.id; })[0]; if (!s) fail('That student was not found.'); s.first = str(q.first, 40, 'first name'); s.last = String(q.last || '').trim().slice(0, 40); s.cls = normClass(q.cls); if (!isClass(s.cls)) fail('Write the class like this: Form 5A.'); s.active = q.active === false ? '0' : '1'; E.set('Students', s); log(me, 'saveStudent', s.id); return {}; }); },
     addUser: function(q, me){ return E.lock(function(){ if (['teacher','parent'].indexOf(q.role) < 0) fail('Choose teacher or parent.'); var u = uname(q.username); if (user(u)) fail('That username is already used. Choose another.');
       var l = q.role === 'teacher' ? parseDuties(q.links) : parseKids(q.links); if (!l.length) fail('Give this teacher at least one class and subject.');
       var p = tempPw(), r = { username: u, name: str(q.name, 60, 'name'), role: q.role, active: '1', links: l.join(';'), ver: '0' }; setPw(r, p, true); E.add('Users', [r]); log(me, 'addUser', u); return { username: u, password: p }; }); },
