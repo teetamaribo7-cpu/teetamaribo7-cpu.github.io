@@ -55,6 +55,7 @@ nav{display:flex;gap:6px}nav a{color:var(--ink);text-decoration:none;font-weight
 .act{display:flex;flex-direction:column;gap:8px;width:236px}
 @media(max-width:760px){.app{grid-template-columns:60px 1fr;gap:14px 16px}.app>img{width:60px;height:60px;border-radius:13px;align-self:start}.act{grid-column:1/-1;width:auto;flex-direction:row}.act .btn{flex:1;padding-inline:8px;text-align:center}}
 </style>
+<section id="news" hidden style="padding-bottom:0"><div class="w"><h2>St Louis High School notices</h2><div id="nl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px;margin-top:22px"></div></div></section>
 <section id="apps"><div class="w"><div class="hd"><h2>Choose your app</h2><div class="flt" role="group" aria-label="Show apps for"><button data-y="all" aria-pressed="true">All</button><button data-y="10" aria-pressed="false">Year 10</button><button data-y="11" aria-pressed="false">Year 11</button><button data-y="12" aria-pressed="false">Year 12</button><button data-y="13" aria-pressed="false">Year 13</button></div></div>
 <div id="list" aria-live="polite">
 <article class="app" data-y="10 11"><img src="img/y11.png" alt=""><div><h3>KCSE Year 11</h3><p><span class="y">Years 10 and 11, all schools.</span> Science, Maths, English, Social Science, Health &amp; PE and Accounting. Notes, quizzes and past papers with full solutions, plus flashcards and rankings.</p></div><div class="act"><a class="btn" href="https://teetamaribo7-cpu.github.io/kcse11/KCSE-Y11-Revision.apk">Download for Android</a><a class="btn o" href="https://teetamaribo7-cpu.github.io/kcse11/">iPhone or laptop</a></div></article>
@@ -98,11 +99,12 @@ nav{display:flex;gap:6px}nav a{color:var(--ink);text-decoration:none;font-weight
 footer{background:var(--deep);color:#cfdef1;font-size:15px;padding-block:24px}
 </style>
 <section id="contact"><div class="w"><h2>Ask a question or report a mistake</h2><div class="ct"><div><span>Email</span><a href="mailto:teetamaribo7@gmail.com">teetamaribo7@gmail.com</a></div><div><span>Phone</span><a href="tel:+68673074431">(686) 73074431</a></div><div><span>YouTube</span><a href="https://www.youtube.com/@Kiribati7">youtube.com/@Kiribati7</a></div></div></div></section>
-<footer><div class="w">Created by Teeta Maribo, Tarawa, Kiribati. <a style="color:#fff" href="parents/">St Louis High School parent and teacher sign in</a></div></footer>
+<footer><div class="w">Created by Teeta Maribo, Tarawa, Kiribati. <a style="color:#fff" href="parents/">St Louis High School parent and teacher sign in</a>. <a style="color:#fff" href="privacy/">Privacy</a></div></footer>
 
 <script>{
 const L=document.getElementById('list'),B=[...document.querySelectorAll('.flt button')];
 const pick=y=>{B.forEach(b=>b.setAttribute('aria-pressed',b.dataset.y==y));[...L.children].forEach(e=>e.hidden=y!='all'&&!e.dataset.y.split(' ').includes(y))};
 B.forEach(b=>b.addEventListener('click',()=>pick(b.dataset.y)));
 document.querySelectorAll('.yrs a').forEach(a=>a.addEventListener('click',()=>pick(a.dataset.y)));
+fetch('https://script.google.com/macros/s/AKfycbyWVpAhDlpMIx4534-NXbihRWuZYZJAQk5ODb5Wbj0hJvXRqrXM6UHsSF7DGUgrPGQVng/exec',{method:'POST',body:'{"action":"notices"}',headers:{'Content-Type':'text/plain;charset=utf-8'}}).then(r=>r.json()).then(r=>{if(!r.list||!r.list.length)return;const N=document.getElementById('nl');r.list.forEach(n=>{const d=document.createElement('div'),h=document.createElement('h3'),p=document.createElement('p');d.style.cssText='background:var(--tint);border-radius:10px;padding:18px 20px';h.textContent=n.title;p.textContent=n.text;p.style.cssText='margin-top:6px;white-space:pre-wrap;overflow-wrap:anywhere';d.append(h,p);N.append(d)});document.getElementById('news').hidden=false}).catch(()=>{});
 }</script></body></html>

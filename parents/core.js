@@ -7,6 +7,7 @@ var TABLES = {
   Attendance: ['date','cls','marks','by','at'],
   Assessments: ['id','cls','subject','term','type','title','max','date','marks','by','at'],
   Comments: ['sid','subject','term','text','by','at'],
+  Notices: ['id','title','text','until','who','by','at'],
   Settings: ['key','value'],
   Log: ['at','user','action','detail']
 };
@@ -71,6 +72,8 @@ function makeApi(E){
         return { token: session(r), user: pub(r) };
       });
     },
+    // notices for everyone, read by the public home page
+    notices: function(){ var c = E.cacheGet('notices'); if (c) return { list: JSON.parse(c) }; var l = live('all'); E.cacheSet('notices', JSON.stringify(l), 600); return { list: l }; },
     login: function(q){
       var n = String(q.username || '').trim().toLowerCase().slice(0, 60), k = 'f' + E.hmac('f' + n), f = +E.cacheGet(k) || 0;
       if (f >= 8) fail('Too many wrong tries. Wait 15 minutes, or ask the school to reset your password.');
@@ -82,7 +85,10 @@ function makeApi(E){
   };
   function uname(u){ u = String(u || '').trim().toLowerCase(); if (!/^[a-z0-9][a-z0-9._-]{2,29}$/.test(u)) fail('Use 3 to 30 letters or numbers for the username, with no spaces.'); return u; }
 
+  function live(who){ var t = new Date(Date.parse(E.now()) + 12 * 36e5).toISOString().slice(0, 10); // Kiribati date
+    return find('Notices', function(n){ return n.until >= t && (who === 'any' || n.who === who); }).map(function(n){ return { title: n.title, text: n.text, at: n.at }; }).sort(function(a, b){ return a.at < b.at ? 1 : -1; }).slice(0, 6); }
   var any = {
+    myNotices: function(){ return { list: live('any') }; },
     logout: function(q, me){ E.cacheDel('s' + E.hmac('s' + q.token)); return {}; },
     me: function(q, me){ return { user: pub(me) }; },
     changePw: function(q, me){
@@ -107,7 +113,7 @@ function makeApi(E){
   }
 
   var staff = {
-    boot: function(q, me){
+    boot: function(q, me){ if (E.backup) E.backup(false);
       if (me.role === 'teacher') return { duties: duties(me) };
       var cl = {}, su = {}; E.rows('Students').forEach(function(s){ if (s.active !== '0') cl[s.cls] = 1; });
       E.rows('Users').forEach(function(u){ if (u.role === 'teacher') duties(u).forEach(function(d){ su[d.subject] = 1; }); });
@@ -147,6 +153,13 @@ function makeApi(E){
   };
 
   var admin = {
+    allNotices: function(){ return { list: E.rows('Notices').map(function(n){ return { id: n.id, title: n.title, text: n.text, until: n.until, who: n.who }; }).reverse() }; },
+    saveNotice: function(q, me){ var t = str(q.title, 80, 'title'), x = str(q.text, 600, 'message'); if (!isDate(q.until)) fail('Choose the last day to show this notice.'); if (['all','parents'].indexOf(q.who) < 0) fail('Choose who can see this notice.');
+      return E.lock(function(){ var o = q.id ? find('Notices', function(n){ return n.id === q.id; })[0] : null; if (q.id && !o) fail('That notice was not found.'); var r = o || { id: 'N' + E.uuid().slice(0, 12), at: E.now() }; r.title = t; r.text = x; r.until = q.until; r.who = q.who; r.by = me.username;
+        if (o) E.set('Notices', r); else E.add('Notices', [r]); E.cacheDel('notices'); log(me, 'saveNotice', t); return {}; }); },
+    delNotice: function(q, me){ return E.lock(function(){ var o = find('Notices', function(n){ return n.id === q.id; })[0]; if (!o) fail('That notice was not found.'); E.del('Notices', o); E.cacheDel('notices'); log(me, 'delNotice', o.title); return {}; }); },
+    backup: function(q, me){ if (!E.backup) fail('Backups work only with the real Google Sheet.'); var d = E.backup(true); log(me, 'backup', d); return { last: d }; },
+    lastBackup: function(){ return { last: E.lastBackup ? E.lastBackup() : '' }; },
     people: function(){ if (E.slipTabs) E.slipTabs(); return { students: E.rows('Students').map(function(s){ return { id: s.id, first: s.first, last: s.last, cls: s.cls, active: s.active !== '0' }; }),
       users: E.rows('Users').map(function(u){ return { username: u.username, name: u.name, role: u.role, active: u.active !== '0', must: u.must === '1', links: u.role === 'teacher' ? duties(u) : links(u) }; }) }; },
     addStudents: function(q, me){ return E.lock(function(){ var all = E.rows('Students'), n = all.reduce(function(m, s){ return Math.max(m, +s.id.slice(1) || 0); }, 0), seen = {}, out = [], skip = 0;
