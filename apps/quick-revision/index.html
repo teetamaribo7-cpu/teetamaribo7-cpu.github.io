@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta name="description" content="Quick Revision, Years 10 to 13. Revision app for students of St Louis High School, Kiribati."><link rel="icon" href="icon-192.png"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#0b1352">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Revision, Years 10 to 13</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+:root{
+ --bg:#EAF4F4;--panel:#FFFFFF;--ink:#0D2A36;--muted:#4D6772;--lagoon:#0B7A86;--deep:#0A3B4C;
+ --sun:#F2B630;--coral:#E04E6A;--ok:#1E8A5A;--line:#C9DFE1;--soft:#D7ECEC;
+ box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+ --bg:#07202A;--panel:#0D2E3B;--ink:#E6F2F2;--muted:#9DB7BE;--lagoon:#3CC3CF;--deep:#0F4558;
+ --sun:#F5C452;--coral:#FF7A92;--ok:#4FD08F;--line:#1F4A58;--soft:#123B49;}}
+:root[data-theme="dark"]{--bg:#07202A;--panel:#0D2E3B;--ink:#E6F2F2;--muted:#9DB7BE;--lagoon:#3CC3CF;--deep:#0F4558;--sun:#F5C452;--coral:#FF7A92;--ok:#4FD08F;--line:#1F4A58;--soft:#123B49;}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 1.0625rem/1.6 "Atkinson Hyperlegible",system-ui,sans-serif;}
+h1,h2,h3,.num{font-family:"Bricolage Grotesque","Atkinson Hyperlegible",system-ui,sans-serif;line-height:1.1;margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.wrap{max-width:46rem;margin:0 auto;padding:1.25rem 1.1rem 3rem}
+.top{display:flex;align-items:center;gap:.75rem;min-height:2.75rem;margin-bottom:1rem}
+.back{background:none;border:0;padding:.4rem .2rem;color:var(--lagoon);font-weight:700}
+.crumb{color:var(--muted);font-size:.95rem}
+/* home */
+.hero h1{font-size:clamp(2.1rem,7vw,3.4rem);font-weight:800;letter-spacing:-.02em;max-width:14ch}
+.hero p{color:var(--muted);max-width:36ch;margin:.75rem 0 1.75rem}
+.years{display:grid;grid-template-columns:repeat(2,1fr);gap:.75rem}
+.yr{position:relative;text-align:left;border:0;border-radius:4px 28px 4px 28px;padding:1rem 1.1rem 1.1rem;background:var(--deep);color:#fff;min-height:9.5rem;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}
+.yr .num{position:absolute;top:-.6rem;right:.4rem;font-size:6.5rem;font-weight:800;color:var(--sun);letter-spacing:-.05em;opacity:.95}
+.yr:nth-child(2){background:var(--lagoon)}.yr:nth-child(3){background:#2D5B8E}.yr:nth-child(4){background:#6A3D7C}
+.yr b{font-family:"Bricolage Grotesque",sans-serif;font-size:1.25rem}
+.yr span{font-size:.92rem;opacity:.9}
+.yr:hover .num{transform:translateY(3px)}
+.yr .num{transition:transform .2s}
+.wave{display:block;width:100%;height:18px;margin:2rem 0 1rem;color:var(--line)}
+.foot{color:var(--muted);font-size:.9rem}
+/* year */
+.ytitle{display:flex;align-items:baseline;gap:.75rem;margin-bottom:1.5rem}
+.ytitle .num{font-size:4rem;font-weight:800;color:var(--lagoon);letter-spacing:-.04em}
+.ytitle p{margin:0;color:var(--muted)}
+.subj{margin:0 0 2rem}
+.subj header{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;border-bottom:2px solid var(--ink);padding-bottom:.4rem;margin-bottom:.25rem}
+.subj h2{font-size:1.5rem;font-weight:700}
+.subj small{color:var(--muted);font-size:.9rem}
+.topic{width:100%;display:flex;justify-content:space-between;align-items:center;gap:1rem;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:.85rem .1rem}
+.topic:hover{background:var(--soft)}
+.score{flex:none;font-size:.85rem;font-weight:700;padding:.15rem .55rem;border-radius:99px;background:var(--soft);color:var(--muted)}
+.score.done{background:var(--ok);color:#fff}
+.mix{margin-top:.75rem;background:none;border:2px solid var(--lagoon);color:var(--lagoon);border-radius:99px;padding:.45rem 1rem;font-weight:700}
+/* topic */
+.tt{font-size:clamp(1.7rem,5vw,2.3rem);font-weight:800;margin-bottom:.4rem}
+.sub{color:var(--muted);margin:0 0 1.25rem}
+.notes{background:var(--panel);border-left:6px solid var(--sun);padding:1rem 1.25rem;border-radius:0 12px 12px 0;margin:0 0 1.5rem}
+.notes ul{margin:0;padding-left:1.1rem}.notes li{margin:.45rem 0}
+.notes b{color:var(--lagoon)}
+.go{background:var(--coral);color:#fff;border:0;border-radius:99px;padding:.8rem 1.5rem;font-weight:700;font-size:1.05rem}
+.go.alt{background:var(--deep)}
+/* quiz */
+.bar{height:6px;background:var(--line);border-radius:6px;overflow:hidden;margin:0 0 1.25rem}
+.bar i{display:block;height:100%;background:var(--sun);transition:width .3s}
+.qn{color:var(--muted);font-size:.95rem}
+.q{font-size:1.3rem;font-weight:700;margin:.3rem 0 1rem;font-family:"Bricolage Grotesque",sans-serif;line-height:1.25}
+.opts{display:grid;gap:.6rem}
+.opt{text-align:left;background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:.8rem 1rem}
+.opt:hover:not(:disabled){border-color:var(--lagoon)}
+.opt:disabled{cursor:default}
+.opt.right{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,var(--panel))}
+.opt.wrong{border-color:var(--coral);background:color-mix(in srgb,var(--coral) 14%,var(--panel))}
+.exp{margin:1rem 0;padding:.8rem 1rem;border-radius:12px;background:var(--soft)}
+.exp strong{display:block}
+.result{text-align:center;padding:2rem 0}
+.result .num{font-size:5rem;font-weight:800;color:var(--lagoon)}
+.row{display:flex;gap:.75rem;flex-wrap:wrap;justify-content:center;margin-top:1.25rem}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script>
+const YEARS = {
+10:{name:"Year 10",sub:"General Science and Accounting",subjects:[
+{id:"bio10",name:"Biology",tag:"Science, Term 1",topics:[
+{t:"Scientific skills and thinking",n:[
+"The <b>scientific method</b>: observe, ask a question, make a hypothesis, plan and do an experiment, record results, draw a conclusion.",
+"A <b>hypothesis</b> is a testable prediction, e.g. “Plants given more light will grow taller.”",
+"The <b>independent variable</b> is what you change. The <b>dependent variable</b> is what you measure. <b>Controlled variables</b> are kept the same to make a fair test.",
+"Repeat experiments and take an average to make results more reliable.",
+"Record results in tables with units in the headings, and use graphs to show patterns.",
+"Lab safety: wear goggles, tie back hair, never taste chemicals, report spills and breakages."],
+q:[["In an experiment on how light affects plant growth, the amount of light is the…",["Dependent variable","Independent variable","Controlled variable","Conclusion"],1,"You change the light, so it is the independent variable. Plant height is the dependent variable."],
+["Which variable must be kept the same to make a fair test?",["Independent","Dependent","Controlled","Random"],2,"Controlled variables stay the same so only one thing changes."],
+["A testable prediction is called a…",["Theory","Hypothesis","Result","Law"],1,"A hypothesis is a prediction that an experiment can test."],
+["Why do scientists repeat an experiment?",["To make it longer","To make results more reliable","To change the variables","To avoid a conclusion"],1,"Repeating and averaging reduces the effect of errors."]]},
+{t:"Cells",n:[
+"All living things are made of <b>cells</b>, the basic unit of life.",
+"<b>Nucleus</b> controls the cell and holds DNA. <b>Cell membrane</b> controls what enters and leaves. <b>Cytoplasm</b> is where most reactions happen. <b>Mitochondria</b> carry out respiration to release energy.",
+"Plant cells also have a <b>cell wall</b> (cellulose, for support), <b>chloroplasts</b> (photosynthesis) and a large permanent <b>vacuole</b>.",
+"Levels of organisation: cell → tissue → organ → organ system → organism.",
+"Specialised cells have shapes suited to their job, e.g. red blood cells have no nucleus and carry oxygen; root hair cells have a large surface area to absorb water."],
+q:[["Which part is found in plant cells but not animal cells?",["Nucleus","Cell membrane","Cell wall","Cytoplasm"],2,"Plant cells have a cellulose cell wall; animal cells do not."],
+["Respiration happens in the…",["Mitochondria","Chloroplast","Vacuole","Cell wall"],0,"Mitochondria release energy from glucose."],
+["A group of similar cells doing the same job is a…",["Organ","Tissue","System","Organism"],1,"Similar cells form a tissue; tissues form organs."],
+["Which part controls the activities of the cell?",["Cytoplasm","Vacuole","Nucleus","Membrane"],2,"The nucleus holds DNA, which controls the cell."]]},
+{t:"Classification of living things",n:[
+"Seven characteristics of life (<b>MRS GREN</b>): Movement, Respiration, Sensitivity, Growth, Reproduction, Excretion, Nutrition.",
+"Five kingdoms: animals, plants, fungi, protists, prokaryotes (bacteria).",
+"<b>Binomial naming</b> uses genus then species, e.g. <i>Homo sapiens</i>. The genus starts with a capital letter.",
+"Vertebrates (with a backbone): fish, amphibians, reptiles, birds, mammals. Invertebrates have no backbone, e.g. crabs, octopus, insects.",
+"A <b>dichotomous key</b> uses pairs of choices to identify an organism."],
+q:[["A scientific name is made of the…",["Kingdom and class","Genus and species","Order and family","Phylum and genus"],1,"Binomial means two names: genus and species."],
+["Fish, amphibians, reptiles, birds and mammals are all…",["Invertebrates","Vertebrates","Fungi","Protists"],1,"They all have a backbone."],
+["Which is NOT a characteristic of living things?",["Growth","Excretion","Reproduction","Crystallisation"],3,"Crystallisation happens in non-living chemicals."],
+["Mushrooms belong to the kingdom…",["Plants","Animals","Fungi","Bacteria"],2,"Mushrooms are fungi; they cannot photosynthesise."]]}]},
+{id:"chem10",name:"Chemistry",tag:"Science, Term 2",topics:[
+{t:"States of matter",n:[
+"Three states: <b>solid</b> (particles close, fixed, vibrate), <b>liquid</b> (close, can move past each other), <b>gas</b> (far apart, move fast in all directions).",
+"Changes of state: melting (s→l), freezing (l→s), evaporation/boiling (l→g), condensation (g→l), sublimation (s→g).",
+"Pure water melts at 0 °C and boils at 100 °C at sea level.",
+"<b>Diffusion</b> is the spreading of particles from high to low concentration, e.g. the smell of cooking fish spreading through a house."],
+q:[["Gas turning into a liquid is called…",["Evaporation","Condensation","Melting","Sublimation"],1,"Water droplets on a cold bottle are condensation."],
+["In which state are particles packed closest together?",["Solid","Liquid","Gas","All the same"],0,"Solid particles are tightly packed in fixed positions."],
+["The spreading of particles from high to low concentration is…",["Diffusion","Freezing","Filtration","Condensation"],0,"Diffusion explains how smells spread."],
+["Pure water boils at sea level at…",["0 °C","37 °C","100 °C","212 °C"],2,"100 °C at normal air pressure."]]},
+{t:"Atoms and elements",n:[
+"An atom has a nucleus of <b>protons</b> (+) and <b>neutrons</b> (no charge), with <b>electrons</b> (−) in shells around it.",
+"<b>Atomic number</b> = number of protons. <b>Mass number</b> = protons + neutrons.",
+"Neutrons = mass number − atomic number.",
+"Electron shells fill as 2, 8, 8. Sodium (11 electrons) is 2,8,1.",
+"An <b>element</b> has only one type of atom (e.g. O, Na, Fe). A <b>compound</b> has two or more elements chemically joined (e.g. H₂O, NaCl)."],
+q:[["The atomic number tells you the number of…",["Neutrons","Protons","Shells","Molecules"],1,"Atomic number = protons."],
+["What is the charge on an electron?",["Positive","Negative","No charge","Changes"],1,"Electrons are negative."],
+["Sodium has atomic number 11 and mass number 23. How many neutrons?",["11","12","23","34"],1,"23 − 11 = 12 neutrons."],
+["Which is a compound?",["Oxygen","Iron","Water","Helium"],2,"Water (H₂O) is hydrogen and oxygen joined."]]},
+{t:"Mixtures and separation",n:[
+"A <b>mixture</b> has substances not chemically joined, so they can be separated physically.",
+"A <b>solution</b> = solute dissolved in a solvent. Salt (solute) dissolves in water (solvent).",
+"<b>Filtration</b> separates an insoluble solid from a liquid (sand and water).",
+"<b>Evaporation</b> gets a dissolved solid back (salt from seawater).",
+"<b>Distillation</b> gets pure liquid from a solution (drinking water from seawater).",
+"<b>Chromatography</b> separates coloured dyes, e.g. in ink."],
+q:[["Best way to get salt from seawater:",["Filtration","Evaporation","Chromatography","Magnet"],1,"Heat the water away and salt crystals are left."],
+["Best way to separate sand from water:",["Filtration","Distillation","Evaporation","Chromatography"],0,"Sand is insoluble, so it stays in the filter paper."],
+["To get pure drinking water from seawater, use…",["Filtration","Chromatography","Distillation","Sieving"],2,"Distillation boils water and condenses the pure vapour."],
+["The dyes in black ink can be separated by…",["Chromatography","Filtration","Magnet","Decanting"],0,"Different dyes travel different distances up the paper."]]}]},
+{id:"phy10",name:"Physics",tag:"Science, Term 3",topics:[
+{t:"Measurement",n:[
+"SI units: length – metre (m), mass – kilogram (kg), time – second (s), temperature – kelvin (K) or °C.",
+"1 km = 1000 m, 1 m = 100 cm, 1 kg = 1000 g.",
+"Volume of a liquid: measuring cylinder (read at the bottom of the meniscus). Irregular solids: displacement of water.",
+"<b>Density</b> = mass ÷ volume (g/cm³ or kg/m³). Objects less dense than water float."],
+q:[["A stone has mass 200 g and volume 50 cm³. Its density is…",["0.25 g/cm³","4 g/cm³","150 g/cm³","10 000 g/cm³"],1,"200 ÷ 50 = 4 g/cm³."],
+["Which instrument measures the volume of a liquid?",["Ruler","Balance","Measuring cylinder","Thermometer"],2,"Read it at eye level at the meniscus."],
+["The SI unit of time is the…",["Minute","Hour","Second","Day"],2,"Second (s)."],
+["How many metres are in 3 km?",["30","300","3000","30 000"],2,"3 × 1000 = 3000 m."]]},
+{t:"Forces and motion",n:[
+"<b>Speed</b> = distance ÷ time (m/s or km/h).",
+"Force is measured in <b>newtons (N)</b> with a spring balance (newton meter).",
+"<b>Weight</b> = mass × g, where g ≈ 10 N/kg on Earth.",
+"<b>Friction</b> opposes motion and produces heat.",
+"Balanced forces: no change in motion. Unbalanced forces: the object speeds up, slows down or changes direction."],
+q:[["A truck travels 120 km in 2 hours. Its average speed is…",["240 km/h","60 km/h","122 km/h","30 km/h"],1,"120 ÷ 2 = 60 km/h."],
+["The unit of force is the…",["Joule","Watt","Newton","Kilogram"],2,"Newton (N)."],
+["A student has mass 50 kg. Their weight (g = 10 N/kg) is…",["5 N","50 N","500 N","5000 N"],2,"50 × 10 = 500 N."],
+["The force that opposes motion between surfaces is…",["Gravity","Friction","Magnetism","Upthrust"],1,"Friction acts against movement."]]},
+{t:"Energy",n:[
+"Forms of energy: kinetic, potential (gravitational, elastic, chemical), heat, light, sound, electrical.",
+"<b>Law of conservation of energy</b>: energy cannot be created or destroyed, only changed from one form to another.",
+"Energy is measured in <b>joules (J)</b>.",
+"Renewable sources: solar, wind, wave, tidal. Non-renewable: diesel, petrol, coal, gas.",
+"Solar panels change light energy into electrical energy – very useful in Kiribati."],
+q:[["A solar panel changes…",["Electrical to light","Light to electrical","Heat to sound","Chemical to kinetic"],1,"Sunlight in, electricity out."],
+["“Energy cannot be created or destroyed” is the law of…",["Motion","Gravity","Conservation of energy","Density"],2,"Energy only changes form."],
+["Which is a renewable source of energy?",["Diesel","Petrol","Solar","Coal"],2,"The sun will not run out."],
+["The unit of energy is the…",["Newton","Joule","Metre","Volt"],1,"Joule (J)."]]}]},
+{id:"acc10",name:"Accounting",tag:"KCSE",topics:[
+{t:"The accounting equation",n:[
+"<b>Assets = Liabilities + Owner’s Equity</b>.",
+"<b>Assets</b>: things the business owns (cash, bank, equipment, inventory, debtors).",
+"<b>Liabilities</b>: what the business owes (loans, creditors).",
+"<b>Owner’s equity (capital)</b>: the owner’s investment. Profit increases it; losses and <b>drawings</b> decrease it.",
+"Every transaction keeps the equation in balance."],
+q:[["Assets are $50 000 and liabilities are $20 000. Owner’s equity is…",["$70 000","$30 000","$20 000","$50 000"],1,"OE = A − L = 50 000 − 20 000."],
+["Which of these is a liability?",["Cash at bank","Equipment","Bank loan","Inventory"],2,"A loan is money owed."],
+["The owner takes cash for personal use. This is called…",["Capital","Drawings","Revenue","Expense"],1,"Drawings reduce owner’s equity."],
+["Buying equipment on credit causes…",["Assets ↑, liabilities ↑","Assets ↓, liabilities ↓","Assets ↑, equity ↓","No change"],0,"Equipment (asset) and creditor (liability) both increase."]]},
+{t:"Source documents",n:[
+"Source documents are evidence of a transaction and are used to write up the journals.",
+"<b>Invoice</b>: credit sale or credit purchase.",
+"<b>Receipt</b>: cash received.",
+"<b>Cheque butt</b>: payment made by cheque.",
+"<b>Credit note</b>: issued by the seller when goods are returned. <b>Debit note</b>: sent by the buyer when returning goods.",
+"<b>Cash register roll</b>: cash sales."],
+q:[["A customer returns goods. The seller issues a…",["Invoice","Receipt","Credit note","Cheque butt"],2,"The credit note reduces what the customer owes."],
+["The source document for a credit sale is the…",["Invoice","Receipt","Cheque butt","Bank statement"],0,"Invoices record credit transactions."],
+["Which document shows that cash was received?",["Invoice","Receipt","Debit note","Order form"],1,"Receipts prove cash received."],
+["Payment by cheque is recorded from the…",["Credit note","Cheque butt","Invoice","Cash register roll"],1,"The butt stays in the cheque book as the record."]]},
+{t:"Double entry and the ledger",n:[
+"Every transaction has a <b>debit</b> and an equal <b>credit</b>.",
+"Remember <b>DEAD CLIC</b>: Debits increase Expenses, Assets, Drawings. Credits increase Liabilities, Income, Capital.",
+"Cash sales: Dr Cash, Cr Sales.",
+"Credit purchase: Dr Purchases, Cr Creditor.",
+"Pay rent in cash: Dr Rent, Cr Cash.",
+"Ledger accounts are T-accounts with debit on the left, credit on the right."],
+q:[["Cash sales are recorded as…",["Dr Sales, Cr Cash","Dr Cash, Cr Sales","Dr Cash, Cr Capital","Dr Debtors, Cr Sales"],1,"Cash (asset) increases on the debit side."],
+["Rent paid in cash is recorded as…",["Dr Rent, Cr Cash","Dr Cash, Cr Rent","Dr Rent, Cr Capital","Dr Capital, Cr Rent"],0,"Expense up (debit), cash down (credit)."],
+["Capital increases on the…",["Debit side","Credit side","Both sides","Neither side"],1,"Capital is in the CLIC group."],
+["Goods bought on credit from Tarawa Traders:",["Dr Tarawa Traders, Cr Purchases","Dr Purchases, Cr Cash","Dr Purchases, Cr Tarawa Traders","Dr Cash, Cr Tarawa Traders"],2,"Purchases (expense) debit, creditor credit."]]}]}]},
+11:{name:"Year 11",sub:"General Science and Accounting",subjects:[
+{id:"bio11",name:"Biology",tag:"Science, Term 1",topics:[
+{t:"Nutrition and digestion",n:[
+"Nutrients: carbohydrates (energy), proteins (growth and repair), fats (stored energy), vitamins and minerals, fibre, water.",
+"Enzymes break large molecules into small ones: <b>amylase</b> (starch → sugar), <b>protease</b> (protein → amino acids), <b>lipase</b> (fats → fatty acids + glycerol).",
+"Path: mouth → oesophagus → stomach → small intestine → large intestine.",
+"Absorption happens in the <b>small intestine</b>; <b>villi</b> give a huge surface area.",
+"Food tests: iodine turns blue-black with starch; Benedict’s turns brick-red with reducing sugar.",
+"Deficiency: vitamin C → scurvy; iron → anaemia."],
+q:[["Amylase breaks down…",["Protein","Starch","Fat","Fibre"],1,"Starch → sugar (maltose)."],
+["Most digested food is absorbed in the…",["Stomach","Small intestine","Large intestine","Oesophagus"],1,"Villi give a large surface area."],
+["Iodine solution turns blue-black when it detects…",["Starch","Protein","Fat","Vitamin C"],0,"This is the starch test."],
+["Lack of vitamin C causes…",["Rickets","Anaemia","Scurvy","Goitre"],2,"Scurvy: bleeding gums, slow healing."]]},
+{t:"Ecosystems and food chains",n:[
+"<b>Producers</b> (plants, phytoplankton, seaweed) make food by photosynthesis.",
+"<b>Consumers</b>: primary (eat producers), secondary, tertiary.",
+"<b>Decomposers</b> (bacteria, fungi) break down dead material and recycle nutrients.",
+"Only about <b>10%</b> of energy passes to the next level; the rest is lost as heat.",
+"Reef example: phytoplankton → small fish → tuna → shark."],
+q:[["In phytoplankton → small fish → tuna → shark, the producer is…",["Shark","Tuna","Small fish","Phytoplankton"],3,"Phytoplankton photosynthesise."],
+["In the same chain, the tuna is a…",["Producer","Primary consumer","Secondary consumer","Decomposer"],2,"It eats a primary consumer."],
+["Organisms that break down dead material are…",["Producers","Decomposers","Herbivores","Predators"],1,"Bacteria and fungi are decomposers."],
+["About how much energy passes to the next trophic level?",["1%","10%","50%","90%"],1,"Around 10%; most is lost as heat."]]},
+{t:"Respiration and gas exchange",n:[
+"<b>Aerobic respiration</b>: glucose + oxygen → carbon dioxide + water + energy.",
+"<b>Anaerobic respiration</b> in muscles: glucose → lactic acid + a little energy (causes cramp).",
+"In yeast: glucose → ethanol + carbon dioxide.",
+"Gas exchange happens in the <b>alveoli</b>: thin walls, moist, large surface area, good blood supply.",
+"Limewater turns milky with carbon dioxide."],
+q:[["The products of aerobic respiration are…",["Glucose and oxygen","Carbon dioxide and water","Lactic acid only","Oxygen and water"],1,"Plus energy released."],
+["Gas exchange in the lungs takes place in the…",["Trachea","Bronchi","Alveoli","Diaphragm"],2,"Alveoli are tiny air sacs."],
+["Anaerobic respiration in human muscle produces…",["Ethanol","Lactic acid","Oxygen","Starch"],1,"Lactic acid builds up during hard exercise."],
+["Limewater turning milky shows…",["Oxygen","Carbon dioxide","Water","Nitrogen"],1,"It is the test for CO₂."]]}]},
+{id:"chem11",name:"Chemistry",tag:"Science, Term 2",topics:[
+{t:"The periodic table",n:[
+"<b>Groups</b> (columns): same number of outer electrons, so similar properties.",
+"<b>Periods</b> (rows): same number of electron shells.",
+"Group 1 <b>alkali metals</b>: very reactive, react with water to form hydrogen.",
+"Group 7 <b>halogens</b>: chlorine, bromine, iodine.",
+"Group 8/0 <b>noble gases</b>: full outer shell, unreactive.",
+"Metals are on the left; non-metals on the right."],
+q:[["Noble gases are unreactive because they…",["Are metals","Have full outer shells","Have no protons","Are liquids"],1,"A full shell is stable."],
+["Elements in the same group have the same number of…",["Neutrons","Outer electrons","Shells","Protons"],1,"This gives them similar reactions."],
+["Group 1 elements are called…",["Halogens","Noble gases","Alkali metals","Transition metals"],2,"Lithium, sodium, potassium…"],
+["Chlorine is in group…",["1","2","7","8"],2,"It has 7 outer electrons."]]},
+{t:"Chemical reactions and equations",n:[
+"Signs of a chemical reaction: gas given off, colour change, heat change, precipitate forms.",
+"Word equation: magnesium + oxygen → magnesium oxide.",
+"Balanced equation: 2Mg + O₂ → 2MgO. Atoms are not created or destroyed.",
+"<b>Conservation of mass</b>: total mass of reactants = total mass of products.",
+"Types: combustion, neutralisation, displacement, decomposition."],
+q:[["To balance __H₂ + O₂ → 2H₂O, the number in front of H₂ is…",["1","2","3","4"],1,"2H₂ gives 4 H atoms on each side."],
+["Magnesium burning in oxygen produces…",["Magnesium hydroxide","Magnesium oxide","Magnesium carbonate","Hydrogen"],1,"Mg + O₂ → MgO."],
+["In a reaction the total mass…",["Increases","Decreases","Stays the same","Doubles"],2,"Conservation of mass."],
+["Which is a sign of a chemical reaction?",["Ice melting","A gas being given off","Sugar dissolving","Water boiling"],1,"The others are physical changes."]]},
+{t:"Acids and bases",n:[
+"<b>pH scale</b>: 0–6 acid, 7 neutral, 8–14 alkali.",
+"Litmus: acids turn blue litmus red; alkalis turn red litmus blue.",
+"<b>Neutralisation</b>: acid + base → salt + water.",
+"Acid + metal → salt + hydrogen (squeaky pop test).",
+"Acid + carbonate → salt + water + carbon dioxide."],
+q:[["A pH of 7 is…",["Strong acid","Weak acid","Neutral","Alkali"],2,"Pure water is pH 7."],
+["Acid + base gives…",["Salt + water","Salt + hydrogen","Water + oxygen","Carbon dioxide only"],0,"This is neutralisation."],
+["An acid turns blue litmus…",["Green","Red","Purple","Blue"],1,"Red litmus means acid."],
+["Zinc + hydrochloric acid gives off…",["Oxygen","Carbon dioxide","Hydrogen","Chlorine"],2,"Test: lit splint gives a squeaky pop."]]}]},
+{id:"phy11",name:"Physics",tag:"Science, Term 3",topics:[
+{t:"Electricity",n:[
+"Current (I) in amperes (A), measured by an <b>ammeter</b> in series.",
+"Voltage (V) in volts, measured by a <b>voltmeter</b> in parallel.",
+"<b>Ohm’s law</b>: V = I × R. Resistance in ohms (Ω).",
+"Power: P = V × I, in watts (W).",
+"Series circuit: same current everywhere. Parallel circuit: same voltage across each branch."],
+q:[["A 12 V battery is across a 4 Ω resistor. The current is…",["48 A","3 A","8 A","16 A"],1,"I = V ÷ R = 12 ÷ 4."],
+["Current is measured with an…",["Ammeter in series","Voltmeter in series","Ammeter in parallel","Ohmmeter in parallel"],0,"Ammeters go in series."],
+["A kettle uses 240 V and 2 A. Its power is…",["120 W","242 W","480 W","960 W"],2,"P = 240 × 2."],
+["In a series circuit, the current is…",["Zero","The same everywhere","Highest at the battery","Split between branches"],1,"There is only one path."]]},
+{t:"Waves",n:[
+"<b>Transverse</b> waves vibrate at right angles to the direction of travel (light, water waves).",
+"<b>Longitudinal</b> waves vibrate along the direction of travel (sound).",
+"Wave speed: v = f × λ (frequency × wavelength).",
+"Sound needs a medium and cannot travel through a vacuum.",
+"EM spectrum (low to high frequency): radio, microwave, infrared, visible, ultraviolet, X-ray, gamma."],
+q:[["A wave has frequency 5 Hz and wavelength 2 m. Its speed is…",["2.5 m/s","7 m/s","10 m/s","3 m/s"],2,"v = 5 × 2."],
+["Sound waves are…",["Transverse","Longitudinal","Electromagnetic","Not waves"],1,"Particles vibrate back and forth."],
+["Sound cannot travel through…",["Water","Air","Steel","A vacuum"],3,"There are no particles to vibrate."],
+["Which EM wave has the highest frequency?",["Radio","Visible light","Gamma rays","Microwaves"],2,"Gamma is at the top of the spectrum."]]},
+{t:"Heat transfer",n:[
+"<b>Conduction</b>: heat passes through solids, especially metals.",
+"<b>Convection</b>: heat moves in liquids and gases as warm fluid rises and cool fluid sinks (sea breezes).",
+"<b>Radiation</b>: infrared waves, no medium needed (heat from the sun).",
+"Dull black surfaces are the best absorbers and emitters; shiny white surfaces reflect.",
+"Insulators (air, plastic, wood) slow heat transfer."],
+q:[["Heat from the sun reaches Earth by…",["Conduction","Convection","Radiation","Evaporation"],2,"Space is a vacuum, so only radiation works."],
+["Heat travels along a metal spoon by…",["Conduction","Convection","Radiation","Reflection"],0,"Metals are good conductors."],
+["A sea breeze is caused by…",["Conduction","Convection","Radiation","Insulation"],1,"Warm air over land rises; cooler sea air moves in."],
+["The best absorber of heat radiation is a…",["Shiny silver surface","White surface","Dull black surface","Glass surface"],2,"Dull black absorbs most."]]}]},
+{id:"acc11",name:"Accounting",tag:"KCSE",topics:[
+{t:"Trial balance and errors",n:[
+"A <b>trial balance</b> lists all ledger balances. Debit total should equal credit total.",
+"It checks arithmetic accuracy but does not find every error.",
+"Errors NOT shown by a trial balance: <b>omission</b> (left out completely), <b>commission</b> (right class, wrong account), <b>principle</b> (wrong class of account), <b>original entry</b> (wrong amount both sides), <b>complete reversal</b>, <b>compensating</b>.",
+"Debit balances: assets, expenses, drawings. Credit balances: liabilities, income, capital."],
+q:[["The main purpose of a trial balance is to…",["Calculate profit","Check arithmetic accuracy","Pay creditors","List customers"],1,"Equal totals suggest the double entry is correct."],
+["A sale left out of the books completely is an error of…",["Commission","Omission","Principle","Reversal"],1,"Nothing recorded, so totals still agree."],
+["Posting to the wrong customer’s account is an error of…",["Omission","Commission","Principle","Original entry"],1,"Right type of account, wrong person."],
+["Rent expense appears in the trial balance on the…",["Debit side","Credit side","Both sides","It is not shown"],0,"Expenses have debit balances."]]},
+{t:"Financial statements",n:[
+"<b>Cost of goods sold</b> = opening inventory + purchases − closing inventory.",
+"<b>Gross profit</b> = net sales − cost of goods sold.",
+"<b>Net profit</b> = gross profit + other income − expenses.",
+"<b>Balance sheet</b>: assets = liabilities + owner’s equity.",
+"Closing capital = opening capital + net profit − drawings."],
+q:[["Opening inventory $2 000, purchases $10 000, closing inventory $3 000. COGS is…",["$15 000","$9 000","$11 000","$5 000"],1,"2 000 + 10 000 − 3 000."],
+["Sales $15 000 and COGS $9 000. Gross profit is…",["$24 000","$6 000","$9 000","$15 000"],1,"15 000 − 9 000."],
+["Opening capital $20 000, net profit $5 000, drawings $2 000. Closing capital is…",["$27 000","$23 000","$17 000","$13 000"],1,"20 000 + 5 000 − 2 000."],
+["Which item appears in the balance sheet?",["Sales","Wages","Equipment","Purchases"],2,"Equipment is a non-current asset."]]},
+{t:"Bank reconciliation",n:[
+"Compare the <b>cash book</b> with the <b>bank statement</b> and explain differences.",
+"First update the cash book with items only on the statement: bank charges (credit cash book), direct credits and interest received (debit cash book).",
+"Then reconcile: <b>unpresented cheques</b> (written but not yet cleared) and <b>outstanding deposits</b> (banked but not yet on the statement).",
+"The adjusted cash book balance should equal the reconciled bank balance."],
+q:[["Bank charges shown only on the statement are entered in the cash book on the…",["Debit side","Credit side","Both sides","Not at all"],1,"They reduce the bank balance."],
+["Unpresented cheques are cheques that…",["Bounced","Are written in the cash book but not yet cleared by the bank","Were received from customers","Are cancelled"],1,"The bank has not paid them yet."],
+["A deposit in the cash book but not yet on the statement is an…",["Outstanding deposit","Unpresented cheque","Error of omission","Direct debit"],0,"Also called a deposit in transit."],
+["Interest received, shown only on the statement, is entered on the cash book’s…",["Debit side","Credit side","Trial balance","Income statement only"],0,"It increases the bank balance."]]}]}]},
+12:{name:"Year 12",sub:"Biology (KSSC)",subjects:[
+{id:"bio12",name:"Biology",tag:"KSSC",topics:[
+{t:"Cells and transport",n:[
+"<b>Prokaryotes</b> (bacteria) have no nucleus or membrane-bound organelles. <b>Eukaryotes</b> do.",
+"<b>Diffusion</b>: net movement from high to low concentration; passive.",
+"<b>Osmosis</b>: movement of water across a partially permeable membrane from a dilute solution (high water potential) to a concentrated one.",
+"<b>Active transport</b>: against a concentration gradient, needs ATP and carrier proteins.",
+"Plant cells in pure water become <b>turgid</b>; in strong salt solution they become <b>plasmolysed</b>.",
+"Smaller cells have a larger surface area : volume ratio, so exchange is faster."],
+q:[["Osmosis is the movement of…",["Glucose across a membrane","Water across a partially permeable membrane","Any particle from low to high","Ions using ATP"],1,"From dilute to concentrated solution."],
+["Which process requires energy from ATP?",["Diffusion","Osmosis","Active transport","Facilitated diffusion"],2,"It moves substances against the gradient."],
+["Prokaryotic cells lack a…",["Cell membrane","Ribosome","Nucleus","Cytoplasm"],2,"Their DNA is loose in the cytoplasm."],
+["A plant cell placed in pure water becomes…",["Plasmolysed","Turgid","Flaccid","Lysed"],1,"Water enters, the cell wall stops it bursting."]]},
+{t:"Enzymes",n:[
+"Enzymes are protein <b>biological catalysts</b>; they speed up reactions without being used up.",
+"The <b>substrate</b> fits the <b>active site</b> (lock-and-key / induced fit).",
+"Rate rises with temperature up to the <b>optimum</b> (about 37 °C in humans), then falls as the enzyme <b>denatures</b>.",
+"Each enzyme has an optimum pH: pepsin about pH 2, salivary amylase about pH 7.",
+"Raising substrate concentration increases rate until all active sites are busy."],
+q:[["High temperature stops an enzyme working because…",["It runs out of energy","The active site changes shape (denatures)","The substrate melts","It becomes a carbohydrate"],1,"Bonds holding the shape break."],
+["The optimum temperature for most human enzymes is about…",["0 °C","20 °C","37 °C","80 °C"],2,"Body temperature."],
+["Pepsin in the stomach works best at pH…",["2","7","9","12"],0,"The stomach is acidic."],
+["The substance an enzyme acts on is the…",["Product","Substrate","Inhibitor","Catalyst"],1,"Substrate binds to the active site."]]},
+{t:"Genetics and inheritance",n:[
+"A <b>gene</b> is a section of DNA coding for a characteristic. <b>Alleles</b> are different forms of a gene.",
+"<b>Dominant</b> allele (T) shows when present; <b>recessive</b> (t) only shows in tt.",
+"<b>Genotype</b>: the alleles (TT, Tt, tt). <b>Phenotype</b>: the observable trait.",
+"<b>Homozygous</b>: two identical alleles. <b>Heterozygous</b>: two different alleles.",
+"Tt × Tt gives a 3 : 1 ratio of dominant to recessive phenotypes. Tt × tt gives 1 : 1."],
+q:[["Tt × Tt gives a phenotype ratio of…",["1 : 1","3 : 1","1 : 2 : 1","All dominant"],1,"TT, Tt, Tt show dominant; tt recessive."],
+["Tt × tt. What percentage show the recessive trait?",["0%","25%","50%","100%"],2,"Half the offspring are tt."],
+["A genotype with two identical alleles is…",["Heterozygous","Homozygous","Recessive only","Codominant"],1,"TT or tt."],
+["The observable characteristic is the…",["Genotype","Allele","Phenotype","Gene"],2,"E.g. tall or short."]]},
+{t:"Photosynthesis",n:[
+"6CO₂ + 6H₂O → C₆H₁₂O₆ + 6O₂ (light energy, chlorophyll).",
+"<b>Light-dependent reactions</b> in the <b>thylakoid membranes</b>: water is split, releasing oxygen, and ATP and NADPH are made.",
+"<b>Light-independent reactions (Calvin cycle)</b> in the <b>stroma</b>: CO₂ is fixed to make glucose using ATP and NADPH.",
+"Limiting factors: light intensity, CO₂ concentration, temperature."],
+q:[["Light-dependent reactions take place in the…",["Stroma","Thylakoid membranes","Mitochondria","Cell wall"],1,"Chlorophyll is in the thylakoids."],
+["The oxygen released in photosynthesis comes from…",["Carbon dioxide","Glucose","Water","Chlorophyll"],2,"Water is split (photolysis)."],
+["The Calvin cycle…",["Splits water","Fixes carbon dioxide","Releases oxygen","Needs no ATP"],1,"It uses ATP and NADPH to build sugar."],
+["Which is a limiting factor of photosynthesis?",["Oxygen level","Light intensity","Soil colour","Leaf age only"],1,"Also CO₂ and temperature."]]}]}]},
+13:{name:"Year 13",sub:"Biology (SPFSC)",subjects:[
+{id:"bio13",name:"Biology",tag:"SPFSC",topics:[
+{t:"DNA and protein synthesis",n:[
+"DNA is a <b>double helix</b>; bases pair A–T and C–G.",
+"Replication is <b>semi-conservative</b>: each new DNA molecule keeps one old strand.",
+"<b>Transcription</b> (nucleus): DNA → mRNA. In RNA, <b>uracil</b> replaces thymine.",
+"<b>Translation</b> (ribosome): mRNA codons are read; tRNA brings amino acids with matching anticodons.",
+"A <b>codon</b> is three bases coding for one amino acid."],
+q:[["The DNA strand complementary to ATGC is…",["ATGC","TACG","UACG","GCAT"],1,"A–T and G–C."],
+["Transcription produces…",["Protein","mRNA","tRNA only","DNA"],1,"A copy of the gene as mRNA."],
+["Translation happens at the…",["Nucleus","Ribosome","Mitochondrion","Cell wall"],1,"Ribosomes join amino acids."],
+["In RNA, thymine is replaced by…",["Adenine","Cytosine","Uracil","Guanine"],2,"U pairs with A."]]},
+{t:"Evolution",n:[
+"<b>Natural selection</b>: variation exists → more offspring than survive → competition → best-adapted survive and reproduce → useful alleles become more common.",
+"Evidence: fossils, <b>homologous structures</b> (same structure, different function), DNA similarities.",
+"<b>Speciation</b>: populations become reproductively isolated. <b>Allopatric</b> speciation follows geographic isolation, e.g. on separate islands.",
+"Modern example: bacteria evolving antibiotic resistance."],
+q:[["The main process that drives evolution is…",["Mutation only","Natural selection","Acquired characteristics","Photosynthesis"],1,"Selection acts on variation."],
+["Homologous structures show…",["Common ancestry","Same function","No relationship","Recent mutation"],0,"E.g. human arm and whale flipper."],
+["Speciation after populations are separated by the sea is…",["Sympatric","Allopatric","Artificial","Convergent"],1,"Geographic isolation."],
+["Antibiotic resistance spreads because…",["Bacteria choose to change","Resistant bacteria survive and reproduce","Antibiotics create resistance genes","It is learned"],1,"Natural selection in action."]]},
+{t:"Homeostasis",n:[
+"<b>Homeostasis</b> keeps the internal environment constant using <b>negative feedback</b>.",
+"Blood glucose: <b>insulin</b> (pancreas) lowers it; <b>glucagon</b> raises it.",
+"Temperature: when hot, vasodilation and sweating; when cold, vasoconstriction and shivering.",
+"Water balance: <b>ADH</b> from the pituitary makes kidney collecting ducts reabsorb more water, giving less, more concentrated urine."],
+q:[["Insulin causes blood glucose to…",["Rise","Fall","Stay high","Turn into protein"],1,"Cells take in glucose; liver stores glycogen."],
+["Glucagon is made in the…",["Liver","Kidney","Pancreas","Brain"],2,"Alpha cells of the pancreas."],
+["ADH causes the kidneys to…",["Reabsorb more water","Produce more urine","Remove glucose","Stop filtering"],0,"Urine becomes more concentrated."],
+["When the body is too hot, skin blood vessels…",["Constrict","Dilate","Close completely","Do not change"],1,"Vasodilation loses heat."]]},
+{t:"Population ecology",n:[
+"<b>J-shaped curve</b>: rapid growth with no limits. <b>S-shaped curve</b>: growth levels off at the <b>carrying capacity</b>.",
+"<b>Density-dependent factors</b> (competition, disease, predation) increase as population grows. Density-independent factors include storms and drought.",
+"<b>Quadrats</b> sample plants and slow or fixed animals (e.g. on a reef flat).",
+"<b>Mark–recapture</b> (Lincoln index): N = (first catch × second catch) ÷ marked recaptured."],
+q:[["40 crabs are marked. Later 50 are caught and 10 are marked. Estimated population:",["100","200","400","2000"],1,"40 × 50 ÷ 10 = 200."],
+["The maximum population an environment can support is the…",["Birth rate","Carrying capacity","Niche","Biomass"],1,"Shown where the S-curve levels off."],
+["Quadrats are best for sampling…",["Fast-moving fish","Seagrass and shellfish","Seabirds","Sharks"],1,"They suit fixed or slow organisms."],
+["Which is a density-dependent factor?",["A cyclone","Disease","Drought","King tide"],1,"Disease spreads faster in crowded populations."]]}]}]}
+};
+const CREDIT="Created by Takau";
+const app=document.getElementById('app');
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const best=()=>store.get('rev-best')||{};
+const findSub=(y,s)=>YEARS[y].subjects.find(x=>x.id===s);
+const go=h=>{location.hash=h};
+const wave='<svg class="wave" viewBox="0 0 400 18" preserveAspectRatio="none" aria-hidden="true"><path d="M0 9 Q25 0 50 9 T100 9 T150 9 T200 9 T250 9 T300 9 T350 9 T400 9" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+
+function home(){
+ app.innerHTML=`<section class="hero"><h1>Revise for your exams, one topic at a time</h1>
+ <p>Short notes and quick quizzes for Years 10 to 13. Choose your year to start.</p>
+ <div class="years">${Object.keys(YEARS).map(y=>`<button class="yr" data-y="${y}"><span class="num">${y}</span><b>${YEARS[y].name}</b><span>${YEARS[y].sub}</span></button>`).join('')}</div></section>
+ ${wave}<p class="foot">${CREDIT}. Your best scores are saved on this device.</p>`;
+ app.querySelectorAll('.yr').forEach(b=>b.onclick=()=>go('y'+b.dataset.y));
+}
+function year(y){
+ const Y=YEARS[y],B=best();
+ app.innerHTML=`<div class="top"><button class="back" data-h="">‹ All years</button></div>
+ <div class="ytitle"><span class="num">${y}</span><div><h1>${Y.name}</h1><p>${Y.sub}</p></div></div>
+ ${Y.subjects.map(s=>`<section class="subj"><header><h2>${s.name}</h2><small>${s.tag}</small></header>
+ ${s.topics.map((t,i)=>{const k=s.id+'-'+i,sc=B[k];return `<button class="topic" data-h="y${y}/${s.id}/${i}"><span>${t.t}</span><span class="score ${sc===t.q.length?'done':''}">${sc!=null?sc+'/'+t.q.length:'New'}</span></button>`}).join('')}
+ <button class="mix" data-h="y${y}/${s.id}/mix">Practise all ${s.name} questions</button></section>`).join('')}
+ <p class="foot">${CREDIT}</p>`;
+ app.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>go(b.dataset.h));
+}
+function topic(y,s,i){
+ const S=findSub(y,s),T=S.topics[i];
+ app.innerHTML=`<div class="top"><button class="back" data-h="y${y}">‹ ${YEARS[y].name}</button><span class="crumb">${S.name}</span></div>
+ <h1 class="tt">${T.t}</h1><p class="sub">Read the notes, then test yourself with ${T.q.length} questions.</p>
+ <div class="notes"><ul>${T.n.map(n=>`<li>${n}</li>`).join('')}</ul></div>
+ <button class="go" id="start">Start the quiz</button>`;
+ app.querySelector('.back').onclick=()=>go('y'+y);
+ document.getElementById('start').onclick=()=>quiz(y,s,T.q.map(q=>q),T.t,s+'-'+i);
+ window.scrollTo(0,0);
+}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function mix(y,s){const S=findSub(y,s);quiz(y,s,shuffle(S.topics.flatMap(t=>t.q)),'All '+S.name+' questions',null)}
+function quiz(y,s,qs,title,key){
+ let n=0,score=0;
+ const S=findSub(y,s);
+ function show(){
+  const [q,o,a,e]=qs[n];
+  app.innerHTML=`<div class="top"><button class="back">‹ ${S.name}</button><span class="crumb">${title}</span></div>
+  <div class="bar"><i style="width:${n/qs.length*100}%"></i></div>
+  <div class="qn">Question ${n+1} of ${qs.length}</div><h2 class="q">${q}</h2>
+  <div class="opts">${o.map((x,j)=>`<button class="opt" data-j="${j}">${x}</button>`).join('')}</div><div id="fb"></div>`;
+  app.querySelector('.back').onclick=()=>go('y'+y);
+  app.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{
+   const j=+b.dataset.j,ok=j===a;if(ok)score++;
+   app.querySelectorAll('.opt').forEach(x=>{x.disabled=true;if(+x.dataset.j===a)x.classList.add('right')});
+   if(!ok)b.classList.add('wrong');
+   document.getElementById('fb').innerHTML=`<div class="exp" role="status"><strong>${ok?'Correct.':'Not quite. The answer is: '+o[a]}</strong>${e}</div>
+   <button class="go alt" id="next">${n+1<qs.length?'Next question':'See my score'}</button>`;
+   const nx=document.getElementById('next');nx.focus();nx.onclick=()=>{n++;n<qs.length?show():done()};
+  });
+  window.scrollTo(0,0);
+ }
+ function done(){
+  if(key){const B=best();if(B[key]==null||score>B[key]){B[key]=score;store.set('rev-best',B)}}
+  const pct=Math.round(score/qs.length*100);
+  const msg=pct===100?'Perfect score. Well done!':pct>=75?'Great work. Review the ones you missed.':pct>=50?'Good start. Read the notes again and retry.':'Read the notes again, then try once more.';
+  app.innerHTML=`<div class="top"><button class="back">‹ ${S.name}</button><span class="crumb">${title}</span></div>
+  <div class="result"><div class="num">${score}/${qs.length}</div><p>${msg}</p>
+  <div class="row"><button class="go" id="again">Try again</button><button class="go alt" id="list">Back to ${YEARS[y].name}</button></div></div>`;
+  app.querySelector('.back').onclick=()=>go('y'+y);
+  document.getElementById('list').onclick=()=>go('y'+y);
+  document.getElementById('again').onclick=()=>key?quiz(y,s,qs,title,key):mix(y,s);
+ }
+ show();
+}
+function route(){
+ const h=location.hash.slice(1),p=h.split('/');
+ const m=/^y(\d+)$/.exec(p[0]||'');
+ if(!m||!YEARS[m[1]])return home();
+ const y=m[1];
+ if(!p[1]||!findSub(y,p[1]))return year(y);
+ if(p[2]==='mix')return mix(y,p[1]);
+ const i=+p[2];if(findSub(y,p[1]).topics[i])return topic(y,p[1],i);
+ year(y);
+}
+window.addEventListener('hashchange',()=>{route();window.scrollTo(0,0)});
+route();
+</script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})</script></body>
+</html>

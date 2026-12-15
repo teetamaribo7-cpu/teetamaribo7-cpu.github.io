@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta name="description" content="Science, Years 10 and 11. Revision app for students of St Louis High School, Kiribati."><link rel="icon" href="icon-192.png"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#0d6b4f">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Science Revision – Year 10 & 11</title>
+<style>
+:root{
+  --ink:#12303a; --ink2:#4a6670; --paper:#fbfcfc; --surface:#eef5f5; --line:#d3e3e4;
+  --bio:#2f7d4a; --chem:#7a4cc2; --phys:#b86e00; --good:#1f7a45; --bad:#b3261e; --focus:#0a7ea4;
+  --serif:Charter,"Bitstream Charter","Iowan Old Style",Georgia,"Times New Roman",serif;
+  --sans:"Avenir Next","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --ink:#e3eef0; --ink2:#9db6bd; --paper:#0f1d22; --surface:#172a31; --line:#28424b;
+  --bio:#6cc48c; --chem:#b596ee; --phys:#f0ad45; --good:#6fd39a; --bad:#ff8a80; --focus:#5cc8ea;}}
+:root[data-theme="dark"]{
+  --ink:#e3eef0; --ink2:#9db6bd; --paper:#0f1d22; --surface:#172a31; --line:#28424b;
+  --bio:#6cc48c; --chem:#b596ee; --phys:#f0ad45; --good:#6fd39a; --bad:#ff8a80; --focus:#5cc8ea;}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:17px;line-height:1.5;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.wrap{max-width:760px;margin:0 auto;padding:0 18px 64px}
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--paper);border-bottom:1px solid var(--line)}
+.bar{max-width:760px;margin:0 auto;padding:10px 18px;display:flex;align-items:center;gap:10px}
+.back{border:0;background:none;padding:6px 8px 6px 0;font-weight:600;color:var(--focus);display:none}
+.back.on{display:inline-block}
+.bar h1{font-size:17px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.iconbtn{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 12px;font-size:14px}
+/* home hero */
+.hero{padding:34px 0 8px}
+.hero h2{font-family:var(--serif);font-weight:700;font-size:clamp(30px,7vw,44px);line-height:1.08;margin:0 0 10px;letter-spacing:-.01em}
+.hero p{margin:0;color:var(--ink2);max-width:34em}
+.wave{display:block;width:100%;height:28px;margin:18px 0 6px;color:var(--line)}
+.seg{display:flex;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:5px;margin:18px 0 22px}
+.seg button{flex:1;border:0;background:none;border-radius:10px;padding:10px;font-weight:600;color:var(--ink2)}
+.seg button[aria-pressed="true"]{background:var(--paper);color:var(--ink);box-shadow:0 1px 0 var(--line),0 0 0 1px var(--line)}
+.term{display:flex;align-items:stretch;width:100%;text-align:left;border:1px solid var(--line);background:var(--paper);border-radius:16px;margin:0 0 12px;padding:0;overflow:hidden}
+.term .band{width:10px;background:var(--c)}
+.term .in{flex:1;padding:16px 16px 14px}
+.term .t1{font-size:13px;color:var(--ink2)}
+.term .t2{font-family:var(--serif);font-size:24px;font-weight:700;margin:2px 0 8px;color:var(--c)}
+.meter{height:6px;background:var(--surface);border-radius:6px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--c);width:0}
+.small{font-size:14px;color:var(--ink2)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin:26px 0 8px}
+.pill{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:9px 16px;font-weight:600;font-size:15px}
+.pill.main{background:var(--c,var(--ink));border-color:transparent;color:var(--paper)}
+/* topics */
+.thead{padding:26px 0 10px}
+.thead .sub{color:var(--c);font-weight:700;font-size:14px}
+.thead h2{font-family:var(--serif);font-size:30px;margin:2px 0 6px;line-height:1.15}
+.topic{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:15px 2px}
+.topic b{font-weight:600}
+.topic .n{flex:none;font-size:14px;color:var(--ink2);text-align:right}
+.done{color:var(--good);font-weight:700}
+/* questions */
+.q{border:1px solid var(--line);border-radius:14px;padding:16px 16px 14px;margin:0 0 14px;background:var(--paper)}
+.q .meta{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--ink2);margin-bottom:6px}
+.tag{border-radius:6px;padding:1px 7px;font-weight:600;font-size:12px;border:1px solid var(--line)}
+.tag.g{background:var(--surface)}
+.tag.x{border-style:dashed}
+.q .txt{font-family:var(--serif);font-size:18px;line-height:1.55;margin:0 0 12px}
+.opts{display:grid;gap:8px;margin:0 0 10px}
+.opt{text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px 12px}
+.opt.right{border-color:var(--good);background:color-mix(in srgb,var(--good) 14%,var(--paper));font-weight:600}
+.opt.wrong{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,var(--paper))}
+.reveal{border:1px solid var(--c);color:var(--c);background:none;border-radius:10px;padding:8px 14px;font-weight:600}
+.ans{border-left:4px solid var(--c);background:var(--surface);border-radius:0 10px 10px 0;padding:12px 14px;margin:4px 0 12px;line-height:1.6}
+.ans .lbl{font-weight:700;font-size:14px;color:var(--c);display:block;margin-bottom:2px}
+.mark{display:flex;gap:8px;flex-wrap:wrap}
+.mark button{border:1px solid var(--line);background:var(--paper);border-radius:10px;padding:8px 12px;font-size:15px}
+.mark button[aria-pressed="true"].ok{border-color:var(--good);color:var(--good);font-weight:700}
+.mark button[aria-pressed="true"].no{border-color:var(--bad);color:var(--bad);font-weight:700}
+.st{margin-left:auto;font-weight:700}
+.st.ok{color:var(--good)} .st.no{color:var(--bad)}
+.search{width:100%;font:inherit;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);margin:8px 0 18px}
+.empty{padding:30px 0;color:var(--ink2)}
+.quizbar{display:flex;flex-direction:column;gap:2px;margin:20px 0 12px;font-weight:600}
+.nav{display:flex;gap:10px;margin-top:6px}
+.nav button{flex:1;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:12px;font-weight:600}
+.nav button.go{background:var(--c);color:var(--paper);border-color:transparent}
+.score{font-family:var(--serif);font-size:56px;font-weight:700;color:var(--c);margin:10px 0 0;line-height:1}
+footer{margin-top:40px;font-size:13px;color:var(--ink2)}
+sub,sup{font-size:.72em;line-height:0}
+@media (prefers-reduced-motion:no-preference){.ans{animation:in .18s ease-out}@keyframes in{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}}
+</style>
+</head>
+<body>
+<header class="top"><div class="bar"><button class="back" id="back" aria-label="Go back">‹ Back</button><h1 id="title">Science Revision</h1><button class="iconbtn" id="themeBtn" aria-label="Switch light or dark mode">Theme</button></div></header>
+<main class="wrap" id="app"></main>
+<script>
+// Helpers: G = question from the teacher guide, X = extra practice written from the unit notes
+// M = multiple choice [question, options, correctIndex, explanation, isExtra]
+const DATA=[];let _T,_P;
+function T(y,t,subj){_T={y,t,subj,topics:[]};DATA.push(_T);}
+function P(name){_P={name,qs:[]};_T.topics.push(_P);}
+function G(q,a){_P.qs.push({q,a});}
+function X(q,a){_P.qs.push({q,a,x:1});}
+function M(q,o,c,a,x){_P.qs.push({q,o,c,a,x:x?1:0});}
+
+/* ================= YEAR 10 TERM 1 BIOLOGY ================= */
+T(10,1,'Biology');
+P('1.1 Laboratory safety and the microscope');
+X('Give three safety rules you must follow in a science laboratory.','Any three: never eat or drink in the lab; wear safety glasses and closed shoes; tie back long hair; never smell or taste chemicals directly; report every spill, breakage or injury to the teacher at once; only do experiments your teacher has approved; clean up and wash your hands afterwards.');
+X('What should you do immediately if a chemical splashes into your eye?','Rinse the eye with plenty of clean running water for at least 10–15 minutes, keeping the eye open, and tell the teacher straight away.');
+M('What does a warning symbol on a chemical bottle tell you?',['The price of the chemical','The hazard (danger) the chemical has, e.g. flammable, corrosive, toxic','The chemical formula','Where the chemical was made'],1,'Hazard symbols warn you of the type of danger so you can handle the chemical safely.',1);
+X('How do you work out the total magnification of a light microscope? Calculate it for a 10× eyepiece and a 40× objective lens.','Total magnification = eyepiece magnification × objective magnification = 10 × 40 = 400×.');
+X('State two differences between a light microscope and an electron microscope.','A light microscope uses light and glass lenses; an electron microscope uses a beam of electrons and magnets. Electron microscopes give much higher magnification and resolution (they can show tiny organelles and viruses), but they are very expensive and cannot view living specimens. Light microscopes are cheap and can view living cells.');
+M('Which part of the microscope is used to make small, sharp focus adjustments at high power?',['Coarse adjustment knob','Fine adjustment knob','Stage clips','Diaphragm'],1,'The fine adjustment knob moves the stage only slightly, so it is used for sharp focus at high power. The coarse knob is only used at low power.',1);
+X('Why should you always start focusing with the lowest power objective lens?','The low power lens gives a wide field of view so it is easy to find the specimen, and there is a large gap between the lens and the slide, so you are less likely to crash the lens into the slide and break it.');
+
+P('1.2 Science investigation and reporting');
+X('List the main steps of the scientific method in order.','1. Make an observation. 2. Ask a question. 3. Form a hypothesis (a testable prediction). 4. Plan and carry out a fair experiment. 5. Record and analyse the results. 6. Draw a conclusion (accept or reject the hypothesis). 7. Repeat / communicate the findings.');
+X('A student tests “What affects pendulum swing time?” by changing the length of the string. Name the independent variable, the dependent variable and two controlled variables.','Independent variable: length of the string (the one you change). Dependent variable: the swing time (the one you measure). Controlled variables: mass of the bob, the angle it is released from, the same stopwatch/person timing.');
+X('What is a “fair test”? Why is it important?','A fair test changes only one variable at a time and keeps all the other variables the same. It is important because then any change in the results can only be caused by the variable you changed.');
+X('Why should you repeat an experiment several times and find an average?','Repeating reduces the effect of random errors and mistakes, makes the results more reliable, and lets you spot and ignore unusual (odd) results.');
+X('Name the main headings used when writing a scientific report.','Title, Aim, Hypothesis, Materials/Apparatus, Method, Results (table/graph), Discussion, Conclusion (answer the aim).');
+X('When doing a research assignment, why should you be careful about information from websites and blogs?','Some websites are biased or unreliable. Use trusted sources (textbooks, government or science organisation sites), compare several sources, write in your own words and keep a reference list.');
+
+P('2.1 Cells, tissues and organs');
+X('List the seven characteristics of living things.','Movement, Respiration, Sensitivity, Growth, Reproduction, Excretion, Nutrition (remember “MRS GREN”).');
+X('Put these in order from smallest to largest: organ, cell, organism, tissue, organ system.','Cell → tissue → organ → organ system → organism.');
+X('Name three structures found in plant cells but not in animal cells.','Cell wall (made of cellulose), chloroplasts, and a large permanent vacuole.');
+X('State the function of each organelle: (a) nucleus (b) cell membrane (c) mitochondria (d) chloroplast (e) ribosome (f) vacuole.','(a) Nucleus – controls the cell and contains DNA. (b) Cell membrane – controls what enters and leaves the cell. (c) Mitochondria – where respiration releases energy. (d) Chloroplast – where photosynthesis happens (contains chlorophyll). (e) Ribosome – makes proteins. (f) Vacuole – stores cell sap and keeps the plant cell firm.');
+X('Give two examples of specialised cells and explain how each one is suited to its job.','Examples: Red blood cell – no nucleus and a biconcave shape to carry more oxygen. Root hair cell – long thin extension gives a large surface area to absorb water and minerals. Nerve cell – long and thin to carry messages quickly over long distances. Sperm cell – tail for swimming and many mitochondria for energy.');
+X('Name three types of animal tissue and give the job of each.','Epithelial tissue – covers and lines body surfaces. Connective tissue (e.g. bone, blood) – supports and joins parts of the body. Nervous tissue – carries messages. (Muscle tissue – contracts to cause movement.)');
+
+P('2.1 Photosynthesis and respiration');
+X('Write the word equation for photosynthesis.','carbon dioxide + water → (light energy, chlorophyll) → glucose + oxygen');
+X('Name the three main factors that affect the rate of photosynthesis.','Light intensity, carbon dioxide concentration, and temperature (water/moisture is also needed; chlorophyll and soil nutrients also matter).');
+G('Extension task: A plant outside your classroom is not growing well. Suggest factors that could be reducing its rate of photosynthesis.','Possible reasons: not enough light (it is shaded), not enough water (dry soil), poor soil nutrients (e.g. lack of nitrogen or magnesium makes leaves yellow so there is less chlorophyll), temperature too high or too low, damaged leaves (pests), or low carbon dioxide.');
+X('How are photosynthesis and greenhouse gases linked?','Photosynthesis removes carbon dioxide (a greenhouse gas) from the air. Cutting down trees means less CO<sub>2</sub> is removed, so more stays in the atmosphere, adding to the greenhouse effect and global warming.');
+X('Write the word equation for aerobic respiration. Where in the cell does it happen?','glucose + oxygen → carbon dioxide + water (+ energy). It happens in the mitochondria.');
+X('State two differences between aerobic and anaerobic respiration.','Aerobic uses oxygen; anaerobic does not. Aerobic releases much more energy. Anaerobic respiration in muscles produces lactic acid; in yeast it produces ethanol and carbon dioxide.');
+M('Which process happens in BOTH plant and animal cells all the time?',['Photosynthesis','Respiration','Transpiration','Only diffusion of starch'],1,'All living cells respire day and night to release energy. Photosynthesis only happens in green plant cells when there is light.',1);
+
+P('2.1 Transpiration, osmosis and transport');
+X('What is transpiration?','Transpiration is the loss of water vapour from the leaves of a plant, mainly through the stomata. It pulls water up from the roots through the xylem.');
+G('In the transpiration investigation, coating the upper leaf surface with petroleum jelly caused about the same water loss as coating no surface, and coating the lower surface caused about the same water loss as coating both surfaces. What can you conclude? Explain.','Most transpiration happens from the lower surface of the leaf. This is because most stomata are on the underside of the leaf. Blocking the lower surface stops most water loss, while blocking the upper surface makes little difference.');
+X('State three factors that increase the rate of transpiration.','Higher temperature, stronger wind (air movement), lower humidity (dry air), and brighter light (stomata open wider).');
+X('Define diffusion and osmosis.','Diffusion: the movement of particles from an area of high concentration to an area of low concentration. Osmosis: the movement of water molecules from a dilute solution to a concentrated solution through a partially permeable membrane.');
+X('What is the difference between active transport and passive transport?','Passive transport (diffusion, osmosis) moves substances down a concentration gradient and needs no energy. Active transport moves substances against the concentration gradient (from low to high) and needs energy from respiration.');
+X('A potato chip is placed in very salty water for one hour. Predict what happens to it and explain.','It becomes smaller, softer and lighter. The salty water is more concentrated than the potato cells, so water leaves the cells by osmosis.');
+
+P('2.2 Classification');
+X('Name the five kingdoms of living things.','Monera (bacteria), Protista, Fungi, Plantae (plants), Animalia (animals).');
+X('Write the classification levels from largest group to smallest.','Kingdom, Phylum, Class, Order, Family, Genus, Species (e.g. “King Philip Came Over For Good Soup”).');
+X('State the rules for writing a scientific (binomial) name. Use the human as an example.','Two names: genus then species. The genus starts with a capital letter, the species with a small letter, and the name is written in italics (or underlined when handwritten), e.g. <i>Homo sapiens</i>.');
+X('What is a dichotomous key and how does it work?','A tool for identifying organisms. At each step there are two choices (a pair of opposite statements) about a feature; you choose the one that fits and follow it until you reach the name of the organism.');
+X('Why do scientists classify living things?','To organise the huge number of organisms into groups, make them easier to study and identify, show how they are related, and give each organism one name used by scientists everywhere.');
+
+P('3.1 Genetics – DNA, cell division and variation');
+G('What are the three parts of a nucleotide?','A phosphate group, a deoxyribose sugar, and a nitrogen base (A, T, C or G).');
+G('Your DNA model was built from the reading strand ATGACG. How many nucleotides are in your (double-stranded) model?','12 nucleotides – 6 on the reading strand and 6 on the complementary strand.');
+G('What are the base pairing rules for DNA?','Adenine pairs with Thymine (A–T) and Cytosine pairs with Guanine (C–G).');
+G('What is the genetic code of the reading strand? Write the complementary strand as well.','Reading strand: ATGACG. Complementary strand: TACTGC.');
+G('Are all the DNA models in the class exactly the same? Why or why not?','They should be the same, because everyone used the same reading strand and the same base-pairing rules. Any differences come from mistakes in pairing (like a mutation) or just different colours/paper.');
+X('State two differences between mitosis and meiosis.','Mitosis makes 2 identical cells with the full number of chromosomes, for growth and repair. Meiosis makes 4 cells that are genetically different with half the number of chromosomes, to make gametes (sex cells).');
+G('Group these human features into continuous and discontinuous variation: height, weight, eye colour, attached/free earlobe, can/can’t roll tongue.','Continuous (a range of values, shown on a histogram/line graph): height, weight. Discontinuous (separate groups, shown on a bar chart): eye colour, earlobe type, tongue rolling.');
+X('What causes variation between individuals of the same species?','Genetic causes (different genes/alleles inherited from parents, mutations) and environmental causes (diet, climate, lifestyle, injury). Many features are caused by both.');
+
+P('3.1 Genetics – monohybrid crosses and mutation');
+G('Match the definitions to the terms: 1. Genotype made of the same alleles 2. Different forms of a gene for a single trait 3. Gene that is always expressed 4. Gene expressed only in the homozygous state 5. Genotype made of two different alleles. Terms: A Allele, B Dominant, C Recessive, D Heterozygous, E Homozygous.','1 – E (Homozygous), 2 – A (Allele), 3 – B (Dominant), 4 – C (Recessive), 5 – D (Heterozygous).');
+G('In guinea pigs, short hair (S) is dominant to long hair (s). A heterozygous guinea pig is crossed with a long-haired (recessive) guinea pig. Give the genotypes and phenotypes of the offspring.','Cross: Ss × ss. Punnett square gives Ss, Ss, ss, ss. Genotypes: 50% Ss, 50% ss. Phenotypes: 50% short hair, 50% long hair (ratio 1 : 1).');
+G('Hornless (H) in cattle is dominant over horned (h). A homozygous hornless bull is mated with a homozygous horned cow. What will be the genotype and phenotype of the first generation? Use a Punnett square.','Cross: HH × hh. All four boxes are Hh. Genotype: 100% Hh (heterozygous). Phenotype: 100% hornless.');
+G('Brown eyes (B) are dominant to blue eyes (b). A brown-eyed man whose mother was blue-eyed marries a brown-eyed woman whose father had blue eyes. What is the probability that they will have a blue-eyed child?','Each parent must carry a blue allele from their blue-eyed parent, so both are Bb. Cross Bb × Bb gives BB, Bb, Bb, bb. Probability of a blue-eyed (bb) child = 1/4 = 25%.');
+G('Mutation concept map: match each term to its meaning – duplication, point mutation, substitution, addition (insertion), deletion, chromosome mutation.','Duplication – one or more copies of a gene or chromosome region are produced. Point mutation – affects only one or a very few nucleotides in a gene (e.g. sickle cell). Substitution – one base is swapped for another. Addition – an extra base or bases is inserted. Deletion – a base or bases are removed. Chromosome mutation – a change that rearranges chromosome parts or changes their number (e.g. Down syndrome).');
+X('What is a mutation? Give two causes.','A mutation is a permanent change in the DNA base sequence. Causes include ionising radiation (X-rays, UV, gamma), certain chemicals (e.g. in cigarette smoke), and random errors when DNA is copied.');
+X('What is genetic engineering? Give one example of its use.','Genetic engineering is changing an organism’s DNA by adding, removing or changing genes, often moving a gene from one species to another. Example: bacteria given the human insulin gene to make insulin for people with diabetes; crops given genes for pest resistance.');
+
+P('3.2 Evolution');
+G('What is the main difference between macroevolution and microevolution?','Microevolution is small changes in allele frequencies within a population or species over a short time. Macroevolution is large-scale change over very long periods that produces new species and larger groups.');
+G('Variation in individuals can occur in different ways, but there is only one way in which new alleles can arise. What is this process called?','Mutation.');
+G('Darwin made a series of observations and inferences. Link each observation to the inference he made.','Observation: organisms produce more offspring than can survive → Inference: there is a struggle for existence (competition). Observation: individuals in a population vary, and many variations are inherited → Inference: individuals with helpful variations survive and reproduce more (natural selection / survival of the fittest). Over many generations → favourable variations become more common and the species changes (evolution).');
+G('Describe the selection pressure that caused the number of light-grey peppered moths to decrease in industrial England.','Pollution (soot) from factories blackened tree trunks. Light moths were easily seen against the dark bark and were eaten by birds (predation), while dark moths were camouflaged, survived and reproduced. So the allele for light colour became less common.');
+G('In your own words, describe how natural selection changes the frequency of alleles in a population.','There is variation in a population caused by different alleles. Individuals with alleles that help them survive in their environment live longer and have more offspring, passing these alleles on. Individuals with less helpful alleles die or reproduce less. Over many generations the helpful alleles become more frequent in the population.');
+G('The arm of a human, the wing of a bat and the flipper of a whale have the same basic bone arrangement. Identify three ways in which they are the same.','Each has one upper-limb bone (humerus), two lower-limb bones (radius and ulna), a group of wrist bones (carpals), and hand/finger bones (metacarpals and phalanges).');
+G('Describe one major difference between the bone proportions of a bat wing and a whale flipper.','The bat’s finger bones are extremely long and thin to support the wing skin for flying; the whale’s bones are short, thick and flattened to form a stiff paddle for swimming.');
+G('Name other evidence for evolution apart from homologous structures.','Fossil record, comparative embryology (similar embryos), comparing DNA and proteins (biochemistry), vestigial organs (e.g. human appendix), and the geographic distribution of species.');
+G('What can you conclude about the theory of evolution from homologous structures?','Organisms with the same basic structure are likely to have evolved from a common ancestor; their limbs changed (adapted) over time for different uses.');
+X('What is the difference between divergent and convergent evolution?','Divergent: related species become more different as they adapt to different environments (e.g. Darwin’s finches, homologous limbs). Convergent: unrelated species evolve similar features because they live in similar environments (e.g. wings of birds and insects – analogous structures).');
+G('What is selective breeding?','Humans choosing parents with the desired characteristics and breeding them together, over many generations, to produce offspring with those characteristics (artificial selection).');
+G('Give an example of how selective breeding was used to produce an animal.','e.g. Dairy cows bred for high milk yield; chickens bred to lay more eggs or grow faster; different dog breeds bred from wolves; pigs bred to grow bigger.');
+G('What is MRSA?','Methicillin-resistant <i>Staphylococcus aureus</i> – a bacterium that is resistant to many common antibiotics, so infections are hard to treat.');
+G('How can misusing antibiotics contribute to the existence of MRSA?','Using antibiotics when they are not needed, or not finishing the course, kills the non-resistant bacteria but leaves resistant ones alive. The resistant bacteria survive and reproduce, so resistance spreads (natural selection).');
+/* ================= YEAR 10 TERM 2 CHEMISTRY ================= */
+T(10,2,'Chemistry');
+P('4.1 Electron configuration and the periodic table');
+G('Why do atoms of an element have the same number of protons as electrons?','Atoms are neutral. Each proton has a +1 charge and each electron a −1 charge, so equal numbers make the total charge zero.');
+G('What is meant by the mass number of an atom?','The total number of protons plus neutrons in the nucleus of an atom.');
+G('Is the mass of atoms of the same element always the same? Explain your answer.','No. Atoms of the same element always have the same number of protons, but they can have different numbers of neutrons. These are isotopes, so their mass numbers differ (e.g. Cl-35 and Cl-37).');
+G('Give the number of protons, electrons and neutrons in: (a) oxygen-18 (atomic number 8) (b) hydrogen-2 (atomic number 1) (c) chlorine-37 (atomic number 17).','(a) O-18: 8 protons, 8 electrons, 10 neutrons. (b) H-2: 1 proton, 1 electron, 1 neutron. (c) Cl-37: 17 protons, 17 electrons, 20 neutrons. (Neutrons = mass number − atomic number.)');
+G('Identify the element and give the electron arrangement for atomic numbers 2, 4, 12, 20, 7 and 15.','2 = Helium: 2. 4 = Beryllium: 2,2. 12 = Magnesium: 2,8,2. 20 = Calcium: 2,8,8,2. 7 = Nitrogen: 2,5. 15 = Phosphorus: 2,8,5.');
+G('List the symbols and atomic numbers of the elements in Period 2.','Li 3, Be 4, B 5, C 6, N 7, O 8, F 9, Ne 10.');
+G('Name the elements in Period 2 that are metals and non-metals.','Metals: lithium and beryllium. Non-metals: carbon, nitrogen, oxygen, fluorine, neon (boron is a metalloid – usually grouped with non-metals).');
+G('Which element in Period 3 has the least mass?','Sodium (Na), atomic number 11.');
+G('To which group/family does each belong? (a) sulfur (b) argon (c) chlorine (d) sodium (e) silicon (f) phosphorus','(a) Sulfur – Group 16. (b) Argon – Group 18, noble gases. (c) Chlorine – Group 17, halogens. (d) Sodium – Group 1, alkali metals. (e) Silicon – Group 14. (f) Phosphorus – Group 15.');
+G('Would you expect the elements in Group 17 to be metals or non-metals?','Non-metals (the halogens: F, Cl, Br, I). They have 7 valence electrons and gain one electron to form negative ions.');
+M('Magnesium has the electron arrangement 2,8,2. In which group and period is it?',['Group 2, Period 3','Group 3, Period 2','Group 12, Period 2','Group 8, Period 2'],0,'Number of shells = period (3). Electrons in the outer shell = group (2).',1);
+
+P('4.1 Reactivity of metals');
+G('Write a word equation for the reaction of calcium with water.','calcium + water → calcium hydroxide + hydrogen');
+G('Write a word equation for the reaction of zinc with hydrochloric acid.','zinc + hydrochloric acid → zinc chloride + hydrogen');
+G('Give two reasons why sodium is stored in oil.','1. Sodium reacts quickly with oxygen in the air. 2. Sodium reacts violently with water (including moisture in the air). The oil keeps air and water away from it.');
+G('Name three alkali metals and explain why they have this name.','Lithium, sodium, potassium (also rubidium, caesium). They are called alkali metals because they react with water to form alkaline solutions (metal hydroxides, e.g. NaOH).');
+G('Use the periodic table to predict where rubidium (Rb) would be placed in your activity series. Explain.','At the top – more reactive than potassium. Rb is below K in Group 1, so its atom is larger and its single outer electron is further from the nucleus, less strongly attracted, and lost more easily.');
+G('It takes about 17 times as much energy to produce one tonne of aluminium from aluminium oxide as to produce one tonne of steel. Suggest a reason.','Aluminium is very reactive, so aluminium oxide is very stable and cannot be reduced by carbon. It must be extracted by electrolysis of molten oxide, which uses huge amounts of electricity. Iron is less reactive and can be extracted cheaply by heating its ore with carbon.');
+G('Which metal in each pair is more reactive? (a) Na and K (b) Mg and Al. Explain your answers.','(a) K – its outer electron is further from the nucleus, so the attraction is weaker and it is lost more easily. (b) Mg – it has fewer protons than Al, so the attraction on its outer electrons is weaker and it only needs to lose 2 electrons (Al loses 3).');
+
+P('4.2 Bonding – atoms and ions');
+G('Define: (a) atom (b) ion (c) cation (d) diatomic ion (e) ionic radius','(a) Atom – the smallest particle of an element; neutral. (b) Ion – a charged particle formed when an atom gains or loses electrons. (c) Cation – a positive ion (lost electrons). (d) Diatomic ion – an ion made of two atoms, e.g. OH^−, O_2^{2−}. (e) Ionic radius – the radius (size) of an ion.');
+G('Compare monoatomic and polyatomic ions and give examples.','Monoatomic ions contain only one atom, e.g. Na^+, Cl^−, Mg^{2+}. Polyatomic ions contain two or more atoms bonded together, e.g. NO_3^−, SO_4^{2−}, NH_4^+, CO_3^{2−}.');
+G('From H, He, Li, Be, B, C, N, O, F, Ne, Na, Mg, Al, Si, P, S, Cl, Ar, K, Ca: which form positive ions and which form negative ions?','Positive ions: H (non-metal), Li, Be, Na, Mg, Al, K, Ca. Negative ions: N, O, F, P, S, Cl. (He, Ne, Ar do not form ions; C and Si usually share electrons.)');
+G('Complete: Barium ion symbol? N^{3−} name? Ammonium ion formula? Cyanide ion formula? Cr_2O_7^{2−} name? Permanganate formula?','Barium – Ba^{2+}. N^{3−} – nitride ion. Ammonium – NH_4^+. Cyanide – CN^−. Cr_2O_7^{2−} – dichromate ion. Permanganate – MnO_4^−.');
+G('Write the formula of: (a) sodium carbonate (b) aluminium nitrate (c) ammonium chloride (d) calcium hydrogen carbonate (e) ammonium sulfate. Then state how many of each type of atom is present.','(a) Na_2CO_3 – 2 Na, 1 C, 3 O. (b) Al(NO_3)_3 – 1 Al, 3 N, 9 O. (c) NH_4Cl – 1 N, 4 H, 1 Cl. (d) Ca(HCO_3)_2 – 1 Ca, 2 H, 2 C, 6 O. (e) (NH_4)_2SO_4 – 2 N, 8 H, 1 S, 4 O.');
+G('Write the symbols for: (a) lithium ion (b) bromide ion (c) calcium ion (d) chloride ion (e) potassium ion','(a) Li^+ (b) Br^− (c) Ca^{2+} (d) Cl^− (e) K^+');
+G('Name these ions and give their electron configuration: (a) Mg^{2+} (b) Cu^{2+} (c) Al^{3+} (d) F^−','(a) Magnesium ion: 2,8. (b) Copper(II) ion: 2,8,17 (Cu is 2,8,18,1 and loses 2 electrons). (c) Aluminium ion: 2,8. (d) Fluoride ion: 2,8.');
+G('For K^+, O^{2−}, F^− and Al^{3+}: name the ion, give its electron arrangement, say if it formed by gain or loss of electrons, and whether it is bigger or smaller than its atom.','K^+ potassium ion, 2,8,8 – lost 1 electron – smaller (lost the outer shell). O^{2−} oxide ion, 2,8 – gained 2 – bigger (extra electrons repel, same protons). F^− fluoride ion, 2,8 – gained 1 – bigger. Al^{3+} aluminium ion, 2,8 – lost 3 – smaller (lost the outer shell). Positive ions are smaller than their atoms; negative ions are larger.');
+G('Write the electron arrangement for calcium and the calcium ion. Which is bigger? Explain.','Ca: 2,8,8,2. Ca^{2+}: 2,8,8. The calcium atom is bigger, because the ion has lost its whole outer (4th) shell and the same 20 protons pull the remaining electrons closer.');
+G('Explain why steel, an alloy of iron, is harder than pure iron.','Steel contains atoms of other elements (e.g. carbon) of a different size. These distort the regular layers of iron atoms, so a larger force is needed to make the layers slide over each other. Therefore steel is harder.');
+X('Describe how an ionic bond forms between sodium and chlorine.','Sodium (2,8,1) transfers its one outer electron to chlorine (2,8,7). Sodium becomes Na^+ and chlorine becomes Cl^−, both with full outer shells. The strong electrostatic attraction between the oppositely charged ions is the ionic bond.');
+X('What is a covalent bond? Give an example of a covalent molecule.','A covalent bond is a shared pair of electrons between two non-metal atoms. Examples: H_2, H_2O, CH_4, CO_2, Cl_2.');
+X('Why are metals malleable and good conductors of electricity?','Metals have layers of positive ions in a “sea” of delocalised electrons. The layers can slide over each other without breaking the bond (malleable), and the delocalised electrons are free to move and carry charge (conduct).');
+
+P('4.3 Solutions, solubility and precipitates');
+G('Define: (a) aqueous solution (b) non-aqueous solution (c) solvent (d) solute','(a) A solution in which water is the solvent. (b) A solution in which the solvent is not water. (c) The liquid that does the dissolving. (d) The substance that is dissolved.');
+G('List at least three non-aqueous solvents.','Ethanol (alcohol), acetone (nail polish remover), kerosene, petrol, turpentine, hexane.');
+G('Potassium chloride dissolves in water to form hydrated ions. Describe what happens and give the symbols for the hydrated ions.','Water molecules surround the ions: the δ− oxygen ends face the K^+ ions and the δ+ hydrogen ends face the Cl^− ions, pulling them out of the crystal. Hydrated ions: K^+(aq) and Cl^−(aq).');
+G('Write equations for dissolving in water: KOH, MgCl_2, Na_2CO_3, NaBr, NaOH, ZnCl_2, NaNO_3, CuSO_4, Al(NO_3)_3, KI, (NH_4)_2SO_4, Mg(NO_3)_2','KOH(s) → K^+(aq) + OH^−(aq); MgCl_2 → Mg^{2+} + 2Cl^−; Na_2CO_3 → 2Na^+ + CO_3^{2−}; NaBr → Na^+ + Br^−; NaOH → Na^+ + OH^−; ZnCl_2 → Zn^{2+} + 2Cl^−; NaNO_3 → Na^+ + NO_3^−; CuSO_4 → Cu^{2+} + SO_4^{2−}; Al(NO_3)_3 → Al^{3+} + 3NO_3^−; KI → K^+ + I^−; (NH_4)_2SO_4 → 2NH_4^+ + SO_4^{2−}; Mg(NO_3)_2 → Mg^{2+} + 2NO_3^−. (All ions are (aq).)');
+G('Define: (a) solubility (b) precipitation (c) soluble (d) insoluble','(a) Solubility – the maximum amount of a substance that dissolves in a given amount of solvent at a certain temperature. (b) Precipitation – the formation of an insoluble solid when two solutions are mixed. (c) Soluble – able to dissolve. (d) Insoluble – does not dissolve.');
+X('State the main solubility rules for these ions: Na^+, K^+, NH_4^+, NO_3^−, Cl^−, SO_4^{2−}, CO_3^{2−}, OH^−.','All sodium, potassium, ammonium and nitrate compounds are soluble. Chlorides are soluble except AgCl and PbCl_2. Sulfates are soluble except BaSO_4, PbSO_4 (CaSO_4 only slightly). Carbonates and hydroxides are insoluble except those of Na, K and NH_4 (Ca(OH)_2 slightly soluble).');
+G('Soluble or insoluble? If insoluble give the solid formula; if soluble give the ions: (a) ammonium nitrate (b) lead hydroxide (c) sodium sulfate (d) lead carbonate (e) zinc chloride (f) barium sulfate (g) zinc sulfate (h) zinc hydroxide (i) iron(II) sulfate (j) sodium iodide (k) magnesium nitrate (l) ammonium carbonate','(a) soluble: NH_4^+, NO_3^− (b) insoluble: Pb(OH)_2(s) (c) soluble: Na^+, SO_4^{2−} (d) insoluble: PbCO_3(s) (e) soluble: Zn^{2+}, Cl^− (f) insoluble: BaSO_4(s) (g) soluble: Zn^{2+}, SO_4^{2−} (h) insoluble: Zn(OH)_2(s) (i) soluble: Fe^{2+}, SO_4^{2−} (j) soluble: Na^+, I^− (k) soluble: Mg^{2+}, NO_3^− (l) soluble: NH_4^+, CO_3^{2−}. Note: the guide’s worked example lists sodium carbonate as insoluble – in fact all sodium compounds are soluble (Na^+ and CO_3^{2−}).');
+G('Name the precipitate formed (if any): (a) sodium carbonate + calcium chloride (b) lead nitrate + potassium iodide (c) potassium hydroxide + copper sulfate (d) magnesium sulfate + sodium chloride (e) silver nitrate + zinc chloride (f) barium nitrate + aluminium sulfate (g) ammonium sulfate + copper chloride (h) iron(II) chloride + sodium hydroxide','(a) calcium carbonate, CaCO_3 (b) lead iodide, PbI_2 (yellow) (c) copper(II) hydroxide, Cu(OH)_2 (blue) (d) None (e) silver chloride, AgCl (white) (f) barium sulfate, BaSO_4 (white) (g) None (h) iron(II) hydroxide, Fe(OH)_2 (green)');
+G('Write an ionic equation for the formation of iron(II) hydroxide when sodium hydroxide is added to iron(II) sulfate solution.','Fe^{2+}(aq) + 2OH^−(aq) → Fe(OH)_2(s)');
+G('Write ionic equations for the precipitation of: (a) copper(II) hydroxide (b) copper(II) carbonate (c) barium nitrate (d) silver chloride','(a) Cu^{2+}(aq) + 2OH^−(aq) → Cu(OH)_2(s) (b) Cu^{2+}(aq) + CO_3^{2−}(aq) → CuCO_3(s) (c) Barium nitrate is soluble, so it does not precipitate (the guide probably means barium sulfate: Ba^{2+}(aq) + SO_4^{2−}(aq) → BaSO_4(s)) (d) Ag^+(aq) + Cl^−(aq) → AgCl(s)');
+G('Write balanced ionic equations for the precipitate formed when these are mixed: (a) Na_2SO_4 + Ca(NO_3)_2 (b) KOH + MgCl_2 (c) Pb(NO_3)_2 + KCl (d) Al_2(SO_4)_3 + NaOH (e) Na_2CO_3 + Mg(NO_3)_2','(a) Ca^{2+} + SO_4^{2−} → CaSO_4(s) (b) Mg^{2+} + 2OH^− → Mg(OH)_2(s) (c) Pb^{2+} + 2Cl^− → PbCl_2(s) (d) Al^{3+} + 3OH^− → Al(OH)_3(s) (e) Mg^{2+} + CO_3^{2−} → MgCO_3(s)');
+
+P('4.3 Acids and bases');
+G('Name the acid particle that all acids contain.','The hydrogen ion, H^+ (in water it forms H_3O^+, the hydronium ion).');
+G('Name the base particle that most bases contain.','The hydroxide ion, OH^− (or the oxide ion O^{2−}).');
+G('Name four mineral acids and two organic acids.','Mineral: hydrochloric acid (HCl), sulfuric acid (H_2SO_4), nitric acid (HNO_3), phosphoric acid (H_3PO_4). Organic: ethanoic (acetic) acid in vinegar, citric acid in lemons (also lactic, methanoic acid).');
+G('Explain why bases are sometimes called “acid opposites”.','Bases react with acids and neutralise them (cancel out their acidity), forming a salt and water. Bases have pH above 7, acids below 7.');
+G('Explain the difference between a weak acid and a strong acid in terms of hydrogen ion concentration.','A strong acid ionises completely in water, so it produces a high concentration of H^+ ions. A weak acid only partly ionises, so it produces a low concentration of H^+ ions.');
+G('What colour is red litmus in hydrochloric acid?','It stays red.');
+M('Which is more acidic: pH 5 or pH 6?',['pH 5','pH 6','They are the same','Neither – both are basic'],0,'The lower the pH, the more acidic. pH 5 has 10 times more H<sup>+</sup> ions than pH 6.');
+G('Explain the advantage of using universal indicator rather than litmus or phenolphthalein to test acidity.','Universal indicator shows a range of colours that give the actual pH number, so it tells you how strong the acid or base is. Litmus only shows acid or base, and phenolphthalein only changes colour in bases.');
+G('Some cosmetic companies advertise their product as “pH balanced 5.5”. Why is it important for cosmetics to be pH balanced?','Healthy skin is slightly acidic (about pH 5.5). A product with the same pH will not irritate, dry out or damage the skin or its natural protective layer.');
+G('Solution A is pH 2.0. Solution B is pH 6.0. How many more hydrogen ions are in solution A than the same volume of solution B?','Each pH unit is a 10× change. Difference = 6 − 2 = 4 units, so 10^4 = 10 000 times more H^+ ions in solution A.');
+
+P('5.1 Types of chemical reactions');
+G('Define: (a) ion (b) precipitate (c) base (d) neutralisation','(a) A charged particle formed when an atom gains or loses electrons. (b) An insoluble solid formed when two solutions react. (c) A substance that reacts with an acid to form a salt and water (produces OH^− in water). (d) The reaction between an acid and a base to form a salt and water.');
+G('What term describes each? (a) A reaction where a single reactant forms two products (b) A substance that produces H^+ ions when dissolved in water (c) Something that does not dissolve (d) A substance made from positive and negative ions','(a) Decomposition (b) Acid (c) Insoluble (d) Ionic compound (salt)');
+G('Give two examples of decomposition reactions and two examples of precipitation reactions.','Decomposition: heating calcium carbonate → calcium oxide + carbon dioxide; hydrogen peroxide → water + oxygen; heating copper carbonate. Precipitation: silver nitrate + sodium chloride → silver chloride (white solid); lead nitrate + potassium iodide → lead iodide (yellow solid).');
+G('Write word and formula equations: (a) sulfuric acid neutralised by magnesium hydroxide (b) hydrochloric acid + magnesium (c) aluminium chloride solution + magnesium sulfate solution','(a) sulfuric acid + magnesium hydroxide → magnesium sulfate + water; H_2SO_4 + Mg(OH)_2 → MgSO_4 + 2H_2O. (b) hydrochloric acid + magnesium → magnesium chloride + hydrogen; 2HCl + Mg → MgCl_2 + H_2. (c) aluminium chloride + magnesium sulfate → aluminium sulfate + magnesium chloride; 2AlCl_3 + 3MgSO_4 → Al_2(SO_4)_3 + 3MgCl_2. Note: by the solubility rules both products are soluble, so no precipitate is actually expected.');
+G('List the names and symbols of three polyatomic ions.','Nitrate NO_3^−, sulfate SO_4^{2−}, carbonate CO_3^{2−} (also hydroxide OH^−, ammonium NH_4^+).');
+M('Are nitrates normally soluble or insoluble?',['Always soluble','Always insoluble','Only soluble when hot','Soluble only with sodium'],0,'All nitrates are soluble in water.');
+G('What products are formed when an acid and a base neutralise each other?','A salt and water.');
+G('List the products formed when: (a) an acid reacts with a carbonate (b) an acid reacts with a metal','(a) salt + water + carbon dioxide. (b) salt + hydrogen.');
+G('Explain how combination and decomposition reactions could be considered the reverse of each other.','In combination, two or more substances join to make one product (A + B → AB). In decomposition, one substance breaks down into two or more products (AB → A + B) – the opposite direction.');
+G('Describe the changes normally seen during a precipitation reaction.','Two clear solutions are mixed and the mixture becomes cloudy as a solid forms; the solid (often coloured) settles to the bottom.');
+G('Describe everyday examples of neutralisation.','Taking an antacid for indigestion (neutralises stomach acid); toothpaste neutralising acid in the mouth; adding lime to acidic soil; baking soda on a bee sting; treating acidic wastewater.');
+G('What is the chemical formula for calcium chloride?','CaCl_2 (Ca^{2+} needs two Cl^− ions).');
+G('Name: (a) NaBr (b) K_2S (c) BaO (d) Na_3N (e) NH_4Cl (f) LiOH (g) Ag_2CO_3 (h) ZnSO_4','(a) sodium bromide (b) potassium sulfide (c) barium oxide (d) sodium nitride (e) ammonium chloride (f) lithium hydroxide (g) silver carbonate (h) zinc sulfate');
+G('What salt is produced? (a) nitric acid + strontium hydroxide (b) sulfuric acid + copper carbonate (c) hydrochloric acid + silver oxide (d) nitric acid + magnesium hydrogen carbonate','(a) strontium nitrate (b) copper sulfate (c) silver chloride (d) magnesium nitrate');
+G('Write word equations: (a) copper(II) carbonate decomposes on heating (b) hydrochloric acid + sodium hydroxide (c) magnesium + nitric acid (d) sulfuric acid + calcium carbonate','(a) copper(II) carbonate → copper(II) oxide + carbon dioxide (b) hydrochloric acid + sodium hydroxide → sodium chloride + water (c) magnesium + nitric acid → magnesium nitrate + hydrogen (d) sulfuric acid + calcium carbonate → calcium sulfate + water + carbon dioxide');
+
+P('5.2 Rates of reaction');
+G('Are products formed every time molecules of reactants collide? Explain.','No. Particles must collide with enough energy (the activation energy) and in the right orientation. Only these “successful” collisions form products.');
+G('Why does increasing the surface area increase the rate of reaction?','More particles are exposed on the surface, so there are more collisions per second, and so more successful collisions.');
+G('Why does diluting a solution decrease the rate of reaction?','There are fewer reactant particles in the same volume, so collisions happen less often.');
+G('How does collision theory explain the big increase in rate when reactants are heated?','Particles move faster, so they collide more often, and more of the collisions have enough energy (activation energy) to react.');
+G('A reaction in a well-ventilated room gave a high yield in summer but a low yield in winter, with identical reagents and concentrations. What is a possible explanation?','Cold outside air circulating in winter lowers the temperature of the reaction. Particles move more slowly, so there are fewer and less energetic collisions and less product is formed in the time.');
+G('Why does a reaction occur faster when the reactants are stirred together?','Stirring mixes the reactants and brings fresh particles into contact, so there are more collisions per second.');
+G('What is a catalyst?','A substance that speeds up a chemical reaction without being used up itself.');
+G('Explain two ways in which catalysts can work.','1. They provide an alternative pathway with a lower activation energy, so more collisions are successful. 2. They provide a surface where reactant particles are held (adsorbed) close together in the right orientation to react.');
+G('What is a catalytic converter? Why are they used?','A device in a car exhaust containing metal catalysts (platinum, rhodium). It changes harmful exhaust gases (carbon monoxide, nitrogen oxides, unburnt hydrocarbons) into less harmful carbon dioxide, nitrogen and water.');
+G('Why is it important that the amount of ozone in the atmosphere remains constant?','The ozone layer absorbs harmful ultraviolet (UV) radiation from the Sun. Less ozone means more UV reaches Earth, causing skin cancer, eye cataracts and damage to plants and sea life.');
+G('What has caused a change in the amount of ozone in the atmosphere over time?','Chlorofluorocarbons (CFCs), once used in fridges, air conditioners and spray cans, released into the atmosphere.');
+G('Which part of the CFC molecule destroys ozone? How does this atom become detached?','The chlorine atom. Ultraviolet light in the upper atmosphere breaks the C–Cl bond, releasing chlorine atoms, which act as catalysts to break down ozone.');
+
+P('6.1 Hydrocarbons');
+G('How many carbon atoms does the simplest alkene have?','Two (ethene, C_2H_4) – a double bond needs two carbon atoms.');
+G('Mention an important difference between an alkane and an alkene.','An alkane has only C–C single bonds (saturated); an alkene has a C=C double bond (unsaturated).');
+M('Is C_3H_4 an alkene or an alkyne?',['Alkane','Alkene','Alkyne','Alcohol'],2,'Alkenes are C<sub>n</sub>H<sub>2n</sub> (C<sub>3</sub>H<sub>6</sub>). Alkynes are C<sub>n</sub>H<sub>2n−2</sub>: with n = 3 this gives C<sub>3</sub>H<sub>4</sub>, so it is an alkyne (propyne).');
+G('Give the general formulas and write the molecular formulas of the alkane, alkene and alkyne with 1 to 8 carbon atoms.','Alkane C_nH_{2n+2}: CH_4, C_2H_6, C_3H_8, C_4H_{10}, C_5H_{12}, C_6H_{14}, C_7H_{16}, C_8H_{18}. Alkene C_nH_{2n} (from 2 C): C_2H_4, C_3H_6, C_4H_8, C_5H_{10}, C_6H_{12}, C_7H_{14}, C_8H_{16}. Alkyne C_nH_{2n−2} (from 2 C): C_2H_2, C_3H_4, C_4H_6, C_5H_8, C_6H_{10}, C_7H_{12}, C_8H_{14}.');
+G('Name the isomers of the 4- and 5-carbon alkanes, alkenes and alkynes.','C_4H_{10}: butane, 2-methylpropane. C_5H_{12}: pentane, 2-methylbutane, 2,2-dimethylpropane. C_4H_8: but-1-ene, but-2-ene, 2-methylpropene. C_4H_6: but-1-yne, but-2-yne. C_5H_8: pent-1-yne, pent-2-yne, 3-methylbut-1-yne.');
+G('Why are carbon fuels so important to our society?','They release large amounts of energy when burned. They power cars, boats, planes and generators (electricity in Kiribati mostly comes from diesel), and are used for cooking (LPG, kerosene) and to make plastics.');
+G('Why does the amount of oxygen available affect the products formed in combustion?','With plenty of oxygen, complete combustion gives carbon dioxide and water. With too little oxygen, incomplete combustion gives carbon monoxide and/or carbon (soot) and water, and less energy.');
+G('Why is it important to burn hydrocarbons in a well-ventilated area?','To supply enough oxygen for complete combustion and to remove harmful gases. Incomplete combustion produces carbon monoxide, a colourless, odourless, poisonous gas.');
+G('Write balanced equations for the complete combustion of: (a) petrol (octane) (b) LPG (propane) (c) natural gas (methane) (d) diesel (dodecane, C_12H_26)','(a) 2C_8H_{18} + 25O_2 → 16CO_2 + 18H_2O (b) C_3H_8 + 5O_2 → 3CO_2 + 4H_2O (c) CH_4 + 2O_2 → CO_2 + 2H_2O (d) 2C_{12}H_{26} + 37O_2 → 24CO_2 + 26H_2O');
+G('Mention an important difference between a saturated and an unsaturated hydrocarbon.','Saturated hydrocarbons have only single bonds and are unreactive; unsaturated hydrocarbons have double or triple bonds and are much more reactive.');
+X('Describe a simple test to tell an alkane from an alkene.','Shake with bromine water. An alkene decolourises it (orange → colourless) because it adds across the double bond; an alkane leaves it orange.');
+/* ================= YEAR 10 TERM 3 PHYSICS ================= */
+T(10,3,'Physics');
+P('1.3 Science and careers');
+G('Why is science important to human society?','Science helps us understand the world and solve problems. It gives us medicine and vaccines, clean water, food production, electricity, communication, transport, and ways to protect the environment and prepare for climate change and disasters.');
+G('What is a scientist?','A person who studies the natural world in a systematic way – observing, asking questions, testing ideas with experiments and evidence, and sharing results.');
+G('What do scientists do?','They observe, ask questions, form hypotheses, design and carry out fair experiments, collect and analyse data, draw conclusions, repeat tests, and communicate their findings (reports, talks, papers).');
+X('Name three careers that need science and say what each involves.','Examples: Doctor/nurse – treating illness (biology, chemistry). Engineer – designing buildings, machines, power systems (physics). Fisheries or environmental officer – protecting marine life and the lagoon (biology, ecology). Meteorologist – forecasting weather and climate. Pharmacist, lab technician, teacher, agriculturalist.');
+
+P('7.1 Wave properties');
+G('What do waves transfer?','Energy (from one place to another) – not matter.');
+G('What is: (a) the amplitude of a wave? (b) the wavelength of a wave?','(a) Amplitude – the maximum displacement of a point from its rest (middle) position; the height of a crest. (b) Wavelength – the distance between one point on a wave and the same point on the next wave, e.g. crest to crest.');
+G('What term gives the number of waves produced by a source per second?','Frequency, measured in hertz (Hz).');
+G('An oscilloscope shows a wave. Describe how the trace changes if (a) the amplitude is increased (b) the frequency is increased.','(a) The waves become taller (higher crests, deeper troughs) but the same distance apart. (b) More waves fit on the screen – they are closer together (shorter wavelength) but the same height.');
+G('Define longitudinal and transverse waves.','Transverse: the vibrations are at right angles (90°) to the direction the wave travels, e.g. light, water waves. Longitudinal: the vibrations are parallel to (along) the direction the wave travels, e.g. sound.');
+G('What is meant by compressions and rarefactions in a longitudinal wave?','Compressions are regions where the particles are squashed close together (high pressure). Rarefactions are regions where the particles are spread far apart (low pressure).');
+G('State at least two differences between longitudinal and transverse waves and give one example of each.','Transverse: vibrations perpendicular to direction of travel; has crests and troughs; can travel in a vacuum (EM waves). Longitudinal: vibrations parallel to direction of travel; has compressions and rarefactions; needs a medium. Examples: transverse – light, ripples on water; longitudinal – sound, ultrasound.');
+M('Which of the following waves is longitudinal?',['Light','Ultrasound','Water ripple','A wave on a string'],1,'Ultrasound is a sound wave, and all sound waves are longitudinal.');
+G('Write three examples of transverse waves.','Light (and all electromagnetic waves: radio, microwaves, X-rays), ripples on water, waves on a string or rope, S-waves in earthquakes.');
+G('Use the words “long, low, same, high, short” to compare red light and violet light for speed, frequency and wavelength.','Speed: same and same. Frequency: red – low, violet – high. Wavelength: red – long, violet – short.');
+G('The colours in a rainbow are always in the same order. (a) What is the correct order? (b) Describe an easy way to remember it.','(a) Red, orange, yellow, green, blue, indigo, violet. (b) Use the name “ROY G BIV” or a sentence like “Richard Of York Gave Battle In Vain”.');
+G('Green is in the middle of the spectrum. True or false? (a) Green light has a longer wavelength than yellow (b) Red light has a lower frequency than blue (c) Increasing the frequency of green light could turn it blue (d) Yellow light travels more slowly than violet (e) Orange light has a higher frequency than red','(a) False (b) True (c) True (d) False – all colours travel at the same speed in a vacuum (e) True');
+M('Which of the following can sound NOT travel through?',['Solids','A vacuum','Liquids','Gases'],1,'Sound needs particles to vibrate, so it can travel through solids, liquids and gases but not through a vacuum.');
+M('Which medium does sound generally travel fastest in?',['Gases','Liquids','Solids','A vacuum'],2,'Particles in solids are closest together, so vibrations pass on fastest.');
+
+P('7.1 The wave equation');
+G('Write down the wave equation. Say what each symbol stands for and its unit.','v = f × λ. v = wave speed (m/s), f = frequency (Hz), λ = wavelength (m).');
+G('Calculate the speed of a wave with wavelength 0.45 m and frequency 15 Hz.','v = f × λ = 15 × 0.45 = 6.75 m/s');
+G('A light wave has a wavelength of 7.5 × 10^{−7} m and travels at 3.0 × 10^8 m/s. What is its frequency?','f = v ÷ λ = (3.0 × 10^8) ÷ (7.5 × 10^{−7}) = 4.0 × 10^{14} Hz. (The guide prints 7.5 × 10^7 m – light wavelengths are about 10^{−7} m.)');
+G('A sound of frequency 10 kHz took 0.0004 s to travel along a 1 m steel bar and back. (a) How far did it travel? (b) Calculate its speed. Faster or slower than in air? (c) Work out the wavelength.','(a) 1 m there + 1 m back = 2 m. (b) v = d ÷ t = 2 ÷ 0.0004 = 5000 m/s – much faster than in air (about 340 m/s). (c) λ = v ÷ f = 5000 ÷ 10 000 = 0.5 m.');
+X('A paddle makes 2 waves per second on a pool; each wavelength is 1.2 m. Find the wave speed.','f = 2 Hz, λ = 1.2 m, so v = 2 × 1.2 = 2.4 m/s.');
+
+P('7.1 Reflection, refraction and diffraction');
+G('What is reflection?','When a wave hits a boundary between two media and bounces back.');
+G('Why does a mirror produce a clear reflection of an object?','A mirror is very smooth, so all the parallel rays are reflected at the same angle (regular reflection) and stay in order, forming a clear image. A rough surface scatters light in all directions (diffuse reflection).');
+G('What is refraction?','The change in direction of a wave as it crosses a boundary between two media, because its speed changes.');
+G('What happens to a wave that crosses the boundary between two media along the normal?','It goes straight through without changing direction (but its speed and wavelength still change).');
+G('What happens to a wave that crosses the boundary at an angle to the normal?','It changes direction (refracts). Going into a denser medium it slows down and bends towards the normal; going into a less dense medium it speeds up and bends away from the normal.');
+G('What is diffraction?','The spreading out of waves when they pass through a gap or past the edge of an object.');
+M('A wave passes through a gap. What size gap makes it spread out the most?',['A gap much wider than the wavelength','A gap about the same size as the wavelength','Any gap – the size does not matter','No gap'],1,'Diffraction is greatest when the gap is about the same size as the wavelength.');
+G('A woman looking through a shop window sees herself as well as the display. Explain why.','Most light passes through the glass, but some light is reflected from the smooth glass surface. Light from her is reflected back to her eyes, so she sees a faint image of herself.');
+G('A cat meows in a garden. A dog in the next garden, behind a solid fence, can hear it. Explain how.','Sound waves diffract (spread out) around the edge of the fence, because sound wavelengths are similar in size to the fence/gaps. Sound can also reflect off walls and travel through the fence.');
+M('True or false: Constructive interference occurs when a crest meets another crest at the same place in the medium.',['True','False'],0,'When two crests (or two troughs) meet they add together to make a bigger wave – constructive interference.');
+
+P('7.1 Electromagnetic spectrum');
+M('Are electromagnetic waves transverse or longitudinal?',['Transverse','Longitudinal'],0,'All electromagnetic waves are transverse and can travel through a vacuum at 3 × 10<sup>8</sup> m/s.');
+G('What is the electromagnetic spectrum?','The family of electromagnetic waves arranged in order of wavelength/frequency. They are all transverse and travel at the speed of light in a vacuum.');
+G('Write the seven types of electromagnetic radiation in order of increasing wavelength.','Gamma rays, X-rays, ultraviolet, visible light, infrared, microwaves, radio waves.');
+G('State one use for each type of electromagnetic radiation.','Radio – TV and radio broadcasting. Microwaves – cooking, mobile phones, satellites. Infrared – TV remote controls, heaters, night vision. Visible – seeing, photography, fibre optics. Ultraviolet – sterilising water, detecting fake banknotes. X-rays – seeing broken bones, airport security. Gamma – killing cancer cells, sterilising medical equipment.');
+G('A source produces microwaves. (a) It is adjusted to give a lower frequency. What happens to the wavelength? (b) It now gives out a different type of radiation. What type?','(a) The wavelength becomes longer (speed is constant, so lower f means longer λ). (b) Radio waves (next to microwaves at the longer-wavelength, lower-frequency end).');
+G('Select two types of EM radiation and describe the effects of over-exposure.','Ultraviolet – sunburn, skin cancer, eye damage (cataracts). X-rays/gamma – damage cells and DNA, causing mutations, cancer and radiation sickness. Microwaves – heat body tissues. Infrared – skin burns.');
+
+P('7.2 Motion – describing motion');
+G('Match: 1 Distance, 2 Displacement, 3 Speed, 4 Velocity, 5 Acceleration, 6 Time with A. change in speed in a given time; B. the duration in which things happen; C. how far out of place an object moved; D. total force on a moving object; E. total distance covered in a given time; F. how much ground an object has covered; G. displacement covered in a unit time.','1 – F, 2 – C, 3 – E, 4 – G, 5 – A, 6 – B. (D is not used.)');
+G('State the SI unit of: distance, displacement, speed, velocity, acceleration, time.','Distance – metre (m). Displacement – metre (m). Speed – metre per second (m/s). Velocity – m/s. Acceleration – metre per second squared (m/s²). Time – second (s).');
+M('A vector is a quantity which…',['involves a direction only','involves its magnitude only','involves both size and direction','describes its shape and character'],2,'A vector has both size (magnitude) and direction, e.g. displacement, velocity, force.');
+M('A scalar is a quantity which…',['involves a direction only','involves a quantity (size) only','involves both size and direction','describes its shape and character'],1,'A scalar has size only, e.g. distance, speed, mass, time.');
+G('State at least three examples each of vector and scalar quantities.','Vectors: displacement, velocity, acceleration, force, momentum, weight. Scalars: distance, speed, mass, time, energy, temperature.');
+G('A bird flies 3 km due north and then 4 km due east. What distance and displacement has it covered?','Distance = 3 + 4 = 7 km. Displacement = √(3² + 4²) = √25 = 5 km (towards the north-east, about 53° east of north).');
+G('Convert: (a) 5 km/h to m/s (b) 5 knots to km/h (c) 35 cm/s to m/s (d) 200 m/s to km/h (e) 3.5 knots to miles/h (f) 4 km/h to knots','(a) 5000 m ÷ 3600 s = 1.39 m/s (b) 5 × 1.852 = 9.26 km/h (c) 0.35 m/s (d) 200 × 3.6 = 720 km/h (e) 3.5 × 1.151 = 4.03 miles/h (f) 4 ÷ 1.852 = 2.16 knots');
+
+P('7.2 Motion – equations and graphs');
+G('A race car accelerates uniformly at 0.2 m/s² from 18.5 m/s. Determine its final speed after 5 s.','v = u + at = 18.5 + (0.2 × 5) = 19.5 m/s');
+G('A car starts from rest and accelerates uniformly for 5.21 s over 110 m. Determine the acceleration.','s = ut + ½at², with u = 0: a = 2s ÷ t² = (2 × 110) ÷ 5.21² = 220 ÷ 27.14 = 8.10 m/s²');
+G('A feather is dropped on the Moon from 1.40 m. Gravity on the Moon is 1.67 m/s². Find the time to fall.','s = ½at², so t = √(2s ÷ a) = √(2 × 1.40 ÷ 1.67) = √1.677 = 1.29 s');
+G('A rocket sled accelerates from rest to 444 m/s in 1.83 s. What is its acceleration and how far does it travel?','a = (v − u) ÷ t = 444 ÷ 1.83 = 243 m/s². Distance = average speed × time = (0 + 444) ÷ 2 × 1.83 = 406 m.');
+G('Distance–time data: 0 s 0 m; 5 s 20 m; 10 s 20 m; 11 s 22 m; 12 s 24 m; 13 s 26 m; 14 s 28 m; 15 s 30 m. (a) Find the speed during 0–5 s, at 7 s and at 13 s. (b) Describe the motion in 0–5 s, 5–10 s and 10–15 s.','(a) 0–5 s: 20 ÷ 5 = 4 m/s. At 7 s: 0 m/s (distance not changing). At 13 s: 10 m ÷ 5 s = 2 m/s. (b) 0–5 s: moving at a constant speed of 4 m/s. 5–10 s: stationary (stopped). 10–15 s: moving at a constant, slower speed of 2 m/s.');
+G('Speed–time data: 0 s 0 m/s; 4 s 6; 8 s 6; 9 s 4; 10 s 2; 12 s 0. (a) Describe the motion from 0–4 s, 4–8 s and 8–12 s. (b) Find the acceleration at 3 s, 7 s and 11 s.','(a) 0–4 s: uniform acceleration from rest to 6 m/s. 4–8 s: constant speed of 6 m/s. 8–12 s: slowing down (decelerating) to a stop. (b) At 3 s: 6 ÷ 4 = 1.5 m/s². At 7 s: 0 m/s². At 11 s: (0 − 2) ÷ 2 = −1 m/s² (deceleration of 1 m/s²).');
+X('How do you find the distance travelled from a speed–time graph?','Calculate the area under the graph (e.g. rectangles and triangles).');
+M('Ticker timer: “The further apart the dots are, the ____ you were pulling the tape.”',['slower','faster','stopped'],1,'Dots are made at equal time intervals, so bigger gaps mean more distance per time – faster.');
+G('Ticker timer: when the dots are evenly spaced, what can you say about the pull?','Constant speed and zero acceleration.');
+G('How can you identify periods of zero, positive and negative acceleration on a speed–time graph?','Horizontal line = zero acceleration (constant speed). Line sloping upwards = positive acceleration. Line sloping downwards = negative acceleration (deceleration). The steeper the line, the bigger the acceleration.');
+
+P('7.2 Circular motion and free fall');
+G('Name objects found at home that move in circular motion.','Ceiling or electric fan blades, washing-machine drum, clock hands, bicycle wheels, blender blades, a spinning top.');
+G('Define centripetal force.','The force acting towards the centre of a circle that keeps an object moving in a circular path.');
+G('Calculate the speed and acceleration of a bicycle wheel of radius 0.75 m rotating at 20 rev/s.','v = 2πr × f = 2π × 0.75 × 20 = 94.2 m/s. a = v² ÷ r = 94.2² ÷ 0.75 = 11 800 m/s² (about 1.18 × 10^4 m/s²).');
+G('Find the speed and acceleration of: (i) an electric fan of radius 25 cm rotating at 50 rev/s (ii) a car on a circular track of diameter 24 m that completes one round in 5 minutes.','(i) v = 2π × 0.25 × 50 = 78.5 m/s; a = 78.5² ÷ 0.25 = 24 700 m/s². (ii) r = 12 m, time = 300 s: v = 2π × 12 ÷ 300 = 0.251 m/s; a = 0.251² ÷ 12 = 0.0053 m/s².');
+G('A ball on a 1.5 m string completes two full rotations every second. What is its centripetal acceleration?','v = 2π × 1.5 × 2 = 18.8 m/s. a = v² ÷ r = 18.8² ÷ 1.5 = 237 m/s².');
+G('Georgina drops a stone from a double-storey building. Does its speed increase, decrease or stay steady as it falls? Why?','It increases, because gravity pulls it downwards and makes it accelerate (about 10 m/s every second). Air resistance on a small stone over a short fall is very small.');
+G('A stone and a sheet of paper are dropped together. Which reaches the ground first? Why?','The stone. The flat paper has a large surface area, so air resistance is large compared with its weight and slows it down. (In a vacuum they would land together.)');
+G('Define terminal velocity.','The constant, maximum velocity reached by a falling object when air resistance becomes equal to its weight, so the resultant force is zero and it stops accelerating.');
+
+P('7.2 Momentum');
+G('Find the momentum of: (a) a 1200 kg car at 25 m/s (b) a 45 kg boy running at 32 m/s (c) a 200 g ball at 0.025 m/s (d) a 750 g trolley at 25 cm/s','p = m × v. (a) 1200 × 25 = 30 000 kg m/s (b) 45 × 32 = 1440 kg m/s (c) 0.2 × 0.025 = 0.005 kg m/s (d) 0.75 × 0.25 = 0.1875 kg m/s');
+G('A ball with momentum 5 kg m/s hits a stationary 0.032 kg ball. They stick together. What is their total momentum after the collision?','5 kg m/s – momentum is conserved (total before = total after).');
+G('A 1200 kg car moving at 24 m/s collides head-on with a 2200 kg truck moving towards it at 32 m/s. They stick together and move in the direction of the truck. (i) Total momentum before? (ii) After? (iii) Combined speed?','Take the truck’s direction as positive. (i) Truck: 2200 × 32 = 70 400; car: −1200 × 24 = −28 800. Total = 41 600 kg m/s (in the truck’s direction). (ii) 41 600 kg m/s (conserved). (iii) v = 41 600 ÷ (1200 + 2200) = 12.2 m/s in the truck’s direction.');
+G('Find the change in momentum: (1) a stationary 50 g ball is kicked to 0.05 m/s (2) a 1200 kg car at 5 m/s crashes into a wall and stops (3) a 25 g trolley at 4 m/s bounces back at 2 m/s (4) a 35 g ball at rest is kicked to 15 m/s','Δp = m(v − u). (1) 0.05 × 0.05 = 0.0025 kg m/s (2) 1200 × (0 − 5) = −6000 kg m/s (6000 kg m/s, backwards) (3) 0.025 × (−2 − 4) = −0.15 kg m/s (4) 0.035 × 15 = 0.525 kg m/s');
+X('George (25 kg) and Timon (50 kg) stand still, then push each other apart. George moves back at 0.02 m/s. How fast does Timon move?','Total momentum before = 0, so after = 0. George: 25 × 0.02 = 0.5 kg m/s. Timon must have 0.5 kg m/s the other way: v = 0.5 ÷ 50 = 0.01 m/s.');
+
+P('7.2 Forces');
+G('List at least five examples of pushes and pulls seen in the school compound.','Pushing a door open, pulling a chair, kicking a ball, lifting a bag, pushing a wheelbarrow, pulling a rope in tug-of-war, wind pushing a coconut tree, gravity pulling a falling leaf.');
+G('Describe the forces you would draw on free body diagrams of: an airplane flying, a truck moving on a road, a falling paper, a dog lying on the ground.','Airplane: weight down, lift up, thrust forward, drag backwards. Truck: weight down, normal reaction up, driving force forward, friction/air resistance backwards. Falling paper: weight down, air resistance up. Dog lying down: weight down, normal (support) force up – equal, so balanced.');
+G('Is force a vector or scalar quantity? Why?','A vector, because it has both size (magnitude, in newtons) and direction.');
+X('Two forces act on a box: 20 N to the right and 45 N to the left. What is the resultant force?','45 − 20 = 25 N to the left.');
+X('What is meant by equilibrium?','When all forces on an object are balanced, so the resultant (net) force is zero. The object stays still or keeps moving at constant velocity.');
+X('Name three contact forces and three non-contact forces.','Contact: friction, air resistance, muscular force, normal reaction, tension. Non-contact: gravitational, magnetic, electrostatic.');
+
+P('8.1 Work, power and energy');
+G('Define work done, power and energy.','Work done – energy transferred when a force moves an object (W = F × d). Power – the rate of doing work or transferring energy (P = W ÷ t). Energy – the ability to do work, measured in joules.');
+G('George moved a box 1.25 m with a force of 5 N. Determine the work done.','W = F × d = 5 × 1.25 = 6.25 J');
+G('Niko lifted a broom 2 m off the floor in 2 s with a force of 4 N. How much power did she deliver?','W = 4 × 2 = 8 J. P = W ÷ t = 8 ÷ 2 = 4 W.');
+G('A 50 W electric kettle takes 2 minutes to boil water. How much electrical energy was transferred?','E = P × t = 50 × 120 = 6000 J');
+G('A bike is pushed 25 m with a steady force of 350 N. How much energy is transferred?','W = F × d = 350 × 25 = 8750 J');
+G('A man climbs a 2 m rope with a steady force of 1000 N in 5 minutes. (i) How much work does he do? (ii) What power does he deliver?','(i) W = 1000 × 2 = 2000 J. (ii) P = 2000 ÷ 300 = 6.67 W.');
+G('Find the power output of motors that transfer: (i) 200 J in 35 s (ii) 850 J in 40 s (iii) 7.5 kJ in 5 minutes','(i) 200 ÷ 35 = 5.71 W (ii) 850 ÷ 40 = 21.3 W (iii) 7500 ÷ 300 = 25 W');
+G('How much energy is transferred by: (i) a 1500 W machine running for 35 s (ii) a 1300 W heater on for 15 minutes?','(i) 1500 × 35 = 52 500 J (ii) 1300 × 900 = 1 170 000 J (1.17 MJ)');
+G('A washing machine transfers 2 700 000 J of electrical energy in 5400 s. Calculate its power.','P = E ÷ t = 2 700 000 ÷ 5400 = 500 W');
+
+P('8.1 Efficiency and energy resources');
+G('A motor is supplied with 250 J of electrical energy and gives out 75 J as heat and sound. What is its efficiency?','Useful output = 250 − 75 = 175 J. Efficiency = 175 ÷ 250 = 0.7 = 70%.');
+G('Work out the efficiency as a decimal: (a) total power in 90 W, useful power out 54 W (b) a machine supplied with 800 J that wastes 277 J','(a) 54 ÷ 90 = 0.6 (b) useful = 800 − 277 = 523 J; 523 ÷ 800 = 0.65');
+G('Efficiency as a percentage: (a) total power in 36 W, useful out 12.6 W (b) a lamp transfers 7.5 kJ of electrical energy into 4.5 kJ light, 2.9 kJ sound and the rest heat','(a) 12.6 ÷ 36 × 100 = 35% (b) useful (light) = 4.5 kJ; 4.5 ÷ 7.5 × 100 = 60%');
+G('A TV is supplied with 650 kJ. It transfers 250 kJ to light, 125 kJ to sound and the rest to heat. (a) Total useful energy out? (b) Energy wasted? (c) Efficiency as a decimal?','(a) 250 + 125 = 375 kJ (b) 650 − 375 = 275 kJ (heat) (c) 375 ÷ 650 = 0.58');
+G('Differentiate between renewable and non-renewable energy and give examples.','Renewable energy comes from resources that will not run out or are replaced quickly: solar, wind, hydro, wave, biomass, geothermal. Non-renewable energy comes from resources that will run out and cannot be replaced: coal, oil (diesel, petrol), natural gas, nuclear fuel.');
+G('List examples of forms of energy.','Kinetic, gravitational potential, elastic potential, chemical, electrical, heat (thermal), light, sound, nuclear.');
+X('State the law of conservation of energy.','Energy cannot be created or destroyed; it can only be changed from one form into another.');
+
+P('8.1 Potential and kinetic energy (use g = 10 N/kg)');
+G('A 50 kg mass is slowly raised through 6.5 m. Find the gain in potential energy.','PE = mgh = 50 × 10 × 6.5 = 3250 J');
+G('A 0.005 kg flea has 1.25 × 10^{−6} J of gravitational potential energy at the top of its jump. How high does it jump?','h = PE ÷ (mg) = 1.25 × 10^{−6} ÷ (0.005 × 10) = 2.5 × 10^{−5} m');
+G('A 43 000 kg plane is flying 10 600 m above the ground. How much gravitational potential energy does it have?','PE = 43 000 × 10 × 10 600 = 4.56 × 10^9 J');
+G('A cat on a branch 2.3 m high has 86.4 J of gravitational potential energy. What is its mass?','m = PE ÷ (gh) = 86.4 ÷ (10 × 2.3) = 3.76 kg');
+G('A 75 kg man climbs 2 m up a rope with a steady force of 1000 N. (i) How much work does he do? (ii) How much gravitational potential energy does he gain?','(i) W = 1000 × 2 = 2000 J (ii) PE = 75 × 10 × 2 = 1500 J (the extra 500 J is wasted as heat).');
+G('Define kinetic energy. State the equation and the unit of each quantity.','Kinetic energy is the energy an object has because it is moving. KE = ½mv², with KE in joules (J), m in kilograms (kg), v in metres per second (m/s).');
+G('How much kinetic energy: (a) a 2 kg rabbit at 2.1 m/s (b) a 20 g ball at 0.5 m/s (c) a man on a bike (120 kg) at 4 m/s (d) a 50 g object at 10 m/s','(a) ½ × 2 × 2.1² = 4.41 J (b) ½ × 0.02 × 0.5² = 0.0025 J (c) ½ × 120 × 4² = 960 J (d) ½ × 0.05 × 10² = 2.5 J');
+G('An ice skater moving at 0.25 m/s has 2.1 J of kinetic energy. What is her mass?','m = 2KE ÷ v² = (2 × 2.1) ÷ 0.0625 = 67.2 kg');
+G('A 12.5 g ball with 40 J of kinetic energy is flying through the air. How fast is it moving?','v = √(2KE ÷ m) = √(80 ÷ 0.0125) = √6400 = 80 m/s');
+G('A 1 kg potato with 450 J of gravitational potential energy falls to the ground. What is its maximum speed?','All PE → KE: 450 = ½ × 1 × v², so v = √900 = 30 m/s');
+G('A van of mass 2450 kg travels at 40 m/s. Calculate its kinetic energy.','KE = ½ × 2450 × 40² = 1 960 000 J');
+G('A car with 1750 J of kinetic energy travels at 12 m/s. What is its mass?','m = 2KE ÷ v² = 3500 ÷ 144 = 24.3 kg');
+G('A 62 kg person reaches a top speed of 8 m/s in 4 s. Find the kinetic energy at top speed.','KE = ½ × 62 × 8² = 1984 J');
+G('John’s 1500 kg car stops at the top of a 7 m hill. He pushes it downhill. (a) GPE at the top? (b) KE at the bottom (no energy lost)? (c) Speed at the bottom?','(a) PE = 1500 × 10 × 7 = 105 000 J (b) 105 000 J (all PE → KE) (c) v = √(2 × 105 000 ÷ 1500) = √140 = 11.8 m/s');
+G('A 100 g object falls from a 2 m shelf. Assuming no energy is lost, how much kinetic energy does it have when it hits the ground?','KE = PE = 0.1 × 10 × 2 = 2 J');
+G('Ramp investigation: what happens when you increase the steepness of the ramp, and why?','The roller reaches the bottom faster. A steeper (higher) ramp gives the roller more gravitational potential energy and a larger component of its weight down the slope, so it accelerates more and gains more kinetic energy.');
+
+P('8.2 Static electricity');
+X('Explain how an object becomes charged by rubbing.','Friction transfers electrons from one material to the other. The object that gains electrons becomes negatively charged; the object that loses electrons becomes positively charged. Only electrons move – protons stay in the nucleus.');
+X('State the law of electric charges.','Like charges repel; unlike (opposite) charges attract. Charged objects also attract neutral objects.');
+G('A plastic spoon is rubbed with a cloth. What is its charge after rubbing?','Negative – the plastic gains electrons from the cloth.');
+G('A charged plastic spoon is held over a mixture of sand and pepper. Which jumps to the spoon? Explain.','The pepper. The pepper grains are very light and are attracted to the charged spoon (the guide describes pepper as positively charged, so opposite charges attract), while the heavier sand stays behind.');
+G('A charged plastic ruler (rubbed on hair) is brought near the cap of an electroscope. What happens to the leaves? Why?','The leaves spread apart. Charge moves in the metal so both leaves get the same type of charge, and like charges repel.');
+X('Give one use and one danger of static electricity.','Uses: photocopiers and laser printers, spray painting, dust precipitators in chimneys. Dangers: lightning, sparks when refuelling that can ignite fuel, electric shocks from car doors.');
+
+P('8.3 Electrical energy and circuits');
+G('In electric currents in metals, what kind of charge is moving?','Negative charges – electrons.');
+G('List five electrical conductors and five insulators.','Conductors: copper, aluminium, silver, gold, iron, graphite, salt water. Insulators: plastic, rubber, glass, dry wood, cloth, air, porcelain.');
+G('Give four reasons why gold is used in electronic components.','It is an excellent conductor; it does not corrode or rust; it is very malleable and ductile (can be made into thin wires and layers); it makes reliable connections for a long time.');
+G('What metal is used in most house wiring and why?','Copper – it is a very good conductor, ductile (easily drawn into wires), and cheaper than silver or gold.');
+G('Give two reasons why electrical wires have a plastic coating.','Plastic is an insulator, so it prevents electric shocks when touched, and it stops wires touching each other and causing short circuits (and protects from water).');
+G('Explain what is meant by conventional current and why the idea still exists.','Conventional current flows from the positive terminal to the negative terminal. It was chosen before electrons were discovered; electrons actually flow from negative to positive. The idea is kept because all circuit rules and symbols were built on it.');
+G('A current of 2 A flows in a circuit. How much charge flows in: (a) 60 s (b) 2 min (c) 1 hour?','Q = I × t. (a) 2 × 60 = 120 C (b) 2 × 120 = 240 C (c) 2 × 3600 = 7200 C');
+G('In 1.5 minutes, 4800 C of charge flows to a bulb. Calculate the current.','I = Q ÷ t = 4800 ÷ 90 = 53.3 A');
+G('1200 C of charge flows through a resistor. Find the voltage if the energy used is: (a) 1800 J (b) 600 J (c) 3600 J','V = E ÷ Q. (a) 1.5 V (b) 0.5 V (c) 3 V');
+G('The voltage across a resistor is 24 V. Find the energy used if 1200 C flows.','E = Q × V = 1200 × 24 = 28 800 J');
+X('State the rules for voltage, current and resistance in series and parallel circuits.','Series: V_T = V_1 + V_2; current is the same everywhere; R_T = R_1 + R_2. Parallel: voltage is the same across each branch; I_T = I_1 + I_2; 1/R_T = 1/R_1 + 1/R_2.');
+X('A 6 Ω and a 12 Ω resistor are connected in parallel to 24 V. Find the total resistance and total current.','1/R_T = 1/6 + 1/12 = 3/12, so R_T = 4 Ω. I = V ÷ R = 24 ÷ 4 = 6 A.');
+X('A 6 Ω and a 12 Ω resistor are in series with a current of 0.5 A. Find the voltage across each and the total voltage.','V = IR: 0.5 × 6 = 3 V and 0.5 × 12 = 6 V. Total = 9 V; total resistance = 18 Ω.');
+G('Students measured: 2 V 0.5 A; 4 V 1 A; 6 V 1.5 A; 8 V 2 A; 10 V 2.5 A. What is the resistance of the conductor?','The graph of V against I is a straight line through the origin. Resistance = gradient = V ÷ I = 2 ÷ 0.5 = 4 Ω.');
+G('What are the two types of conductors (from V–I graphs)?','Ohmic conductors (straight-line graph through the origin – obey Ohm’s law, e.g. a resistor at constant temperature) and non-ohmic conductors (curved graph, e.g. a filament lamp, diode).');
+X('On a voltage–current graph, how can you tell which conductor has the highest resistance?','The steepest line (largest V ÷ I) has the highest resistance; the least steep line has the lowest.');
+G('A 2.4 kW heater is left on for 5 hours. Electricity costs 25 cents/kWh. What is the total cost?','Energy = 2.4 × 5 = 12 kWh. Cost = 12 × 25c = $3.00');
+G('A 600 W bulb is used 12 hours every night. Find the energy used by (a) 1 bulb (b) 4 bulbs (c) 10 bulbs.','One bulb: 0.6 kW × 12 h = 7.2 kWh. (a) 7.2 kWh (b) 28.8 kWh (c) 72 kWh');
+G('A family turns on a 1200 W TV 4 hours every day. Electricity costs $0.10/kWh. Find the cost for (i) 1 day (ii) 1 week (iii) 1 month (30 days).','Daily energy = 1.2 × 4 = 4.8 kWh. (i) 4.8 × 0.10 = $0.48 (ii) × 7 = $3.36 (iii) × 30 = $14.40');
+X('An electric jug connected to 240 V draws 2 A. Find its power and the energy it uses in 4 hours.','P = VI = 240 × 2 = 480 W. E = 0.48 kW × 4 h = 1.92 kWh.');
+/* ================= YEAR 11 TERM 1 BIOLOGY ================= */
+T(11,1,'Biology');
+P('2.3 Organ systems and circulation');
+G('Define an organ system and name three organ systems in the human body.','An organ system is a group of organs working together to carry out a major body function. Examples: circulatory, respiratory, digestive, nervous, endocrine, excretory, lymphatic, skeletal, muscular, reproductive.');
+G('(a) Name the organ system responsible for breaking down food molecules. (b) What is the major role of the respiratory system? (c) Name the organ system that filters toxins out of the body.','(a) Digestive system. (b) Gas exchange – taking oxygen into the blood and removing carbon dioxide. (c) Excretory (urinary) system – mainly the kidneys (the liver also removes toxins).');
+X('Give the main function of: circulatory, respiratory, nervous, endocrine, digestive, excretory and lymphatic systems.','Circulatory – transports oxygen, food, hormones and wastes in the blood. Respiratory – gas exchange. Nervous – detects changes and sends fast electrical messages to control the body. Endocrine – releases hormones for slower chemical control. Digestive – breaks down and absorbs food. Excretory – removes wastes like urea. Lymphatic – returns tissue fluid to the blood and fights infection.');
+G('Explain what is meant by “double circulation”.','Blood passes through the heart twice in one complete circuit of the body: the right side pumps blood to the lungs to pick up oxygen (pulmonary circuit), and the left side pumps oxygenated blood to the rest of the body (systemic circuit).');
+G('Compare arteries and veins in relation to their structure and function.','Arteries carry blood away from the heart at high pressure, so they have thick, muscular, elastic walls and a narrow lumen. Veins carry blood back to the heart at low pressure, so they have thinner walls, a wide lumen and valves to stop blood flowing backwards.');
+G('How does the structure of a capillary help it carry out its function?','Capillaries have walls only one cell thick and are very narrow and numerous, giving a short distance and large surface area for oxygen, glucose and wastes to diffuse between the blood and body cells.');
+X('Why is the wall of the left ventricle thicker than that of the right ventricle?','The left ventricle pumps blood all around the body, which needs a much higher pressure; the right ventricle only pumps blood to the nearby lungs.');
+
+P('2.3 Respiratory and nervous systems');
+G('Explain gas exchange in the alveolus.','Oxygen diffuses from the air in the alveolus (high concentration) through the thin alveolus and capillary walls into the blood (low concentration). Carbon dioxide diffuses the opposite way, from the blood into the alveolus, and is breathed out. Alveoli have a huge surface area, thin walls, a moist lining and a rich blood supply.');
+G('Explain the mechanism of breathing.','Breathing in: intercostal muscles contract, ribs move up and out, the diaphragm contracts and flattens, chest volume increases, pressure falls and air rushes in. Breathing out: the muscles relax, ribs move down and in, the diaphragm domes up, volume decreases, pressure rises and air is forced out.');
+G('Why do we cough when food “goes down the wrong way”?','Normally the epiglottis closes the windpipe (trachea) when we swallow. If food enters the trachea, a cough reflex forces air out strongly to push the food out and protect the lungs.');
+G('List the organs of the nervous system and group them into the Central Nervous System and the Peripheral Nervous System.','CNS: brain and spinal cord. PNS: all the nerves outside the brain and spinal cord (sensory and motor nerves) and the sense organs/receptors that connect to them.');
+G('What is a voluntary and an involuntary action? Give examples of each.','A voluntary action is controlled consciously by the brain, e.g. walking, writing, talking, kicking a ball. An involuntary action happens automatically without thinking, e.g. heartbeat, breathing, blinking, sneezing, pulling your hand away from a hot object (reflex).');
+G('Outline the steps in the nervous system when you accidentally touch a hot pot.','Receptors in the skin detect heat → a sensory neurone carries the impulse to the spinal cord → a relay neurone passes it on → a motor neurone carries it to the arm muscle (effector) → the muscle contracts and pulls the hand away. This reflex arc happens before the brain feels the pain.');
+
+P('2.3 Endocrine, lymphatic, digestive and excretory systems');
+G('State the main role of each gland: pituitary, hypothalamus, thyroid, adrenal, pancreas, ovary, testis.','Pituitary – the “master gland”, controls other glands and releases growth hormone. Hypothalamus – links the nervous and endocrine systems and controls the pituitary. Thyroid – thyroxine, controls metabolism. Adrenal – adrenaline for the “fight or flight” response. Pancreas – insulin and glucagon to control blood sugar. Ovary – oestrogen and progesterone, female characteristics. Testis – testosterone and sperm.');
+G('What is the lymphatic system? Name three of its main organs and their functions.','A network of vessels, nodes and organs that returns tissue fluid (lymph) to the blood and helps fight infection. Lymph nodes – filter lymph and trap germs; spleen – filters blood and removes old red blood cells; thymus – where T-cells mature; tonsils – trap germs entering the mouth and nose. It also absorbs fats from the small intestine.');
+G('Name the organs of the digestive system in the order food passes through them, and the helper organs.','Mouth → oesophagus → stomach → small intestine (duodenum, jejunum, ileum) → large intestine (colon) → rectum → anus. Helper organs: liver, gall bladder, pancreas (and salivary glands).');
+G('For each enzyme give what it breaks down and where it is produced: amylase, maltase, lactase, lipase, protease.','Amylase – starch to sugars; salivary glands and pancreas. Maltase – maltose to glucose; small intestine. Lactase – lactose to glucose and galactose; cells lining the small intestine. Lipase – fats to fatty acids and glycerol; pancreas (small amounts in mouth and stomach). Protease – proteins to amino acids; stomach and pancreas.');
+X('Where does most absorption of digested food happen, and how is this part adapted?','In the small intestine (ileum). It is very long and lined with villi and microvilli, giving a huge surface area, with thin walls and a rich blood supply.');
+X('Name the main excretory organs and what each removes.','Kidneys – urea, excess water and salts (urine). Lungs – carbon dioxide and water vapour. Skin – sweat (water, salts, a little urea). Liver – breaks down toxins and makes urea from excess amino acids.');
+
+P('2.3 Human health');
+G('Smoking experiment: what is the effect of tar on the respiratory system?','Tar sticks to and coats the lining of the airways and alveoli. It damages the cilia so mucus and dirt build up (smoker’s cough), reduces gas exchange, and contains carcinogens that cause cancer.');
+G('What diseases are caused by smoking cigarettes?','Lung cancer (also mouth, throat and other cancers), emphysema, chronic bronchitis, heart disease, stroke and high blood pressure.');
+X('Describe the effects of heavy alcohol drinking on the liver, heart and pancreas.','Liver: fatty liver, alcoholic hepatitis, fibrosis and cirrhosis (scarring). Heart: cardiomyopathy (weak, stretched heart muscle), irregular heartbeat, high blood pressure and stroke. Pancreas: toxic substances cause pancreatitis (painful swelling).');
+X('Give four lifestyle choices that keep the body systems healthy.','Eat a balanced diet with local fruit, vegetables and fish; exercise regularly; do not smoke; limit alcohol and sugary drinks; drink clean water; get enough sleep; practise good hygiene.');
+
+P('2.4 Microorganisms');
+G('Match bacteria, virus and fungi to how they reproduce: (i) produce spores that float in air and grow into new individuals (ii) inject DNA and instruct the host cell to make new copies (iii) reproduce asexually by splitting in two.','(i) Fungi (ii) Virus (iii) Bacteria (binary fission)');
+G('E. coli divides every 20 minutes under favourable conditions. Describe favourable conditions.','Warmth (around body temperature, 37 °C), moisture, a supply of food (nutrients), a suitable pH, and oxygen for most bacteria.');
+G('E. coli doubles every 20 minutes. The table reads 20 at 20 min, 80 at 60 min, 160 at 80 min, 320 at 100 min, 1280 at 140 min, 5120 at 180 min, 40 960 at 240 min. Fill in the missing values at 40, 120, 160, 200 and 220 minutes.','40 min: 40. 120 min: 640. 160 min: 2560. 200 min: 10 240. 220 min: 20 480. (The number doubles every 20 minutes; at 0 min it would be 10, not 0 as printed in the guide.)');
+G('Using the doubling pattern: (i) about how many bacteria after 170 minutes? (ii) after 280 minutes? (iii) how long to exceed 1 000 000?','(i) Between 2560 and 5120 – about 3600. (ii) 240 min 40 960 → 260 min 81 920 → 280 min 163 840. (iii) 300 min: 327 680; 320 min: 655 360; 340 min: 1 310 720 – so about 340 minutes (5 h 40 min).');
+G('Would the bacteria reproduce differently if the meat was kept in the fridge? Explain.','Yes – much more slowly. The low temperature slows down the bacteria’s enzymes and metabolism, so they divide much less often. This is why fridges keep food safe for longer.');
+G('Culturing bacteria: water was used as a control and substances such as Savlon, antibacterial cream, disinfectant and honey were tested. What does a large clear zone around a substance show?','The clear zone is where bacteria could not grow. The larger the clear zone, the more effective the substance is at killing or stopping bacteria. The water control should have no clear zone.');
+X('Give two useful and two harmful roles of microorganisms.','Useful: decomposing dead matter and recycling nutrients, making bread and yoghurt, making antibiotics, bacteria in the gut aiding digestion. Harmful: causing disease (e.g. cholera, TB, COVID-19), spoiling food.');
+
+P('2.4 Disease and body defence');
+G('Complete for each disease what it is and how it is caused: cancer, diabetes, hepatitis A, hepatitis B, heart disease.','Cancer – uncontrolled cell division forming tumours; caused by mutations from smoking, radiation, some chemicals and viruses. Diabetes – high blood sugar because the body makes too little insulin or does not respond to it; linked to poor diet, obesity and inactivity. Hepatitis A – liver infection by a virus spread through contaminated food and water. Hepatitis B – liver infection by a virus spread through blood and body fluids (e.g. unsafe injections, mother to baby, sex). Heart disease – narrowed or blocked coronary arteries; linked to fatty diet, smoking, high blood pressure, lack of exercise.');
+X('What is the difference between a communicable and a non-communicable disease? Give examples.','A communicable (infectious) disease is caused by a pathogen and can spread from person to person, e.g. TB, dengue, COVID-19, hepatitis. A non-communicable disease (NCD) does not spread between people, e.g. diabetes, heart disease, cancer.');
+G('Explain the role of antibodies, white blood cells and the lymph system in body defence.','White blood cells: phagocytes engulf and digest pathogens; lymphocytes make antibodies. Antibodies: proteins that stick to specific antigens on pathogens, clumping them together or marking them for destruction. Lymph system: lymph nodes filter lymph, trap pathogens and are full of lymphocytes.');
+G('Explain the steps taken by your body defence system when you eat food contaminated with bacteria.','1. Saliva contains enzymes that kill some bacteria. 2. Stomach acid (hydrochloric acid) kills most bacteria. 3. If bacteria survive and enter the body, phagocytes engulf them. 4. Lymphocytes make antibodies against them. 5. Memory cells remain, so the body responds faster next time. Vomiting and diarrhoea may also remove them.');
+G('Define vaccination and immunisation and explain the link between them.','Vaccination is giving a vaccine (a dead, weakened or harmless part of a pathogen). Immunisation is the process of becoming immune. Vaccination causes immunisation: the body makes antibodies and memory cells without getting the disease.');
+G('Explain how vaccination works, using the COVID-19 vaccine as an example.','The COVID-19 vaccine gives the body a harmless part or instructions for the virus’s spike protein. The immune system recognises it as foreign, makes antibodies and memory cells. If the real virus later enters, memory cells quickly make antibodies so the person is protected or gets only mild illness.');
+G('List disinfectants used at home and explain how they work.','Bleach, Dettol, Savlon, alcohol hand sanitiser, soap. They kill or stop microorganisms by damaging their cell membranes and proteins. Disinfectants are used on surfaces; antiseptics are gentle enough for skin.');
+G('During the COVID-19 pandemic, what steps were used to prevent people from getting or spreading the disease?','Vaccination, wearing masks, washing hands and using sanitiser, social distancing, quarantine and isolation of cases, border controls, testing and contact tracing, avoiding crowds, covering coughs.');
+G('Why is it important to take medicines as advised by the doctor or nurse?','Correct dose and timing make the medicine work properly, avoid harmful side effects and overdose, and (for antibiotics) finishing the full course kills all the bacteria and helps prevent resistance.');
+G('Which prescribed medicines are antibiotics? What causes antibiotic resistance and why is it dangerous?','Antibiotics include amoxicillin, penicillin, doxycycline, cotrimoxazole. Resistance happens when antibiotics are overused or the course is not finished: resistant bacteria survive and multiply. It is dangerous because infections become hard or impossible to treat (e.g. MRSA).');
+M('Antibiotics can be used to treat…',['Viral infections such as the flu','Bacterial infections such as a skin infection','All diseases','Diabetes'],1,'Antibiotics kill bacteria. They have no effect on viruses.',1);
+
+P('3.3 Populations and communities');
+G('Complete the table: define and give an example of organism, population, community, ecosystem and biome.','Organism – one living thing, e.g. one coconut crab. Population – a group of the same species living in one area, e.g. all the milkfish in a fishpond. Community – all the populations of different species living together in an area, e.g. all the fish, corals and algae on a reef. Ecosystem – a community plus its non-living environment, e.g. the Tarawa lagoon. Biome – a large region with similar climate and living things, e.g. tropical ocean, rainforest, desert.');
+G('Fill in the blanks (organism, community, ecosystem, population, biome): (a) A ___ includes living organisms and the non-living environment of an area functioning together. (b) A group of organisms of the same kind that live and reproduce together is a ___. (c) An area of Earth with the same weather and the same types of living things is a ___.','(a) ecosystem (b) population (c) biome');
+G('Define biotic factors and abiotic factors and give examples.','Biotic factors are the living parts of an ecosystem, e.g. plants, animals, bacteria, predators, competitors. Abiotic factors are the non-living parts, e.g. sunlight, temperature, water, salinity, soil, wind, pH.');
+G('Identify how a change in one abiotic factor affects other factors in an ecosystem.','Example: rising sea temperature causes coral bleaching → corals die → fish lose food and shelter → fish populations fall → less food for people and seabirds. Or: drought reduces fresh water → plants wilt → less food for animals.');
+G('Is every member of a community the same? Does everyone have the same role?','No. A community is made of many different species, each with its own role (niche): producers make food, consumers eat others, decomposers recycle nutrients.');
+X('Name and describe three types of interaction between organisms.','Predation – one animal hunts and eats another (shark and reef fish). Competition – organisms compete for the same food, space or light. Symbiosis: mutualism (both benefit, e.g. coral and algae), commensalism (one benefits, the other unaffected, e.g. remora on a shark), parasitism (one benefits, the other harmed, e.g. lice).');
+
+P('3.3 Adaptation and feeding relationships');
+G('Describe how these Kiribati organisms are adapted to survive in their habitats: fiddler crab, rats, birds.','Fiddler crab – hard shell for protection, burrows in mud to avoid heat and predators and to keep moist, the male’s large claw signals and fights, it feeds on detritus in the sand. Rats – eat almost anything, breed very fast, good climbers and burrowers, active at night. Seabirds (e.g. frigate bird, noddies) – wings for long flights, sharp beaks for catching fish, webbed feet (some), nest in trees or on the ground, good eyesight.');
+G('Where does almost all the energy in food chains originally come from?','The Sun. Producers capture light energy in photosynthesis.');
+G('Compare a food chain and a food web and give examples.','A food chain shows one feeding path, e.g. phytoplankton → zooplankton → sardine → tuna. A food web is many interconnected food chains in an ecosystem, showing that most animals eat and are eaten by more than one thing. Food webs are more realistic.');
+G('Define with examples: producer, consumer (primary, secondary, tertiary carnivore), scavenger, decomposer.','Producer – makes its own food by photosynthesis (seagrass, phytoplankton, coconut tree). Primary consumer – eats producers (herbivore, e.g. parrotfish). Secondary carnivore – eats primary consumers (e.g. small reef fish). Tertiary carnivore – eats secondary consumers (e.g. shark, tuna). Scavenger – eats dead animals (e.g. crabs, gulls). Decomposer – breaks down dead matter and recycles nutrients (bacteria, fungi).');
+G('Why are decomposers important to the ecosystem?','They break down dead organisms and wastes, returning nutrients (e.g. nitrogen, phosphorus) to the soil or water for producers to use again. Without them, dead matter would pile up and nutrients would run out.');
+G('In a predator–prey relationship where two types of prey are available, what happens if you remove one type of prey?','The predator eats more of the remaining prey, so that prey’s population falls. The predator population may also decrease because there is less food overall.');
+G('In a complex food web, what happens if you remove the top predator (e.g. by overfishing sharks)?','Its prey increase in number, and they then over-eat their own food (e.g. herbivorous fish or seagrass), which can collapse. The whole balance of the food web is disturbed.');
+X('Why are food chains usually no longer than 4–5 links?','Only about 10% of energy passes to the next level; the rest is lost as heat from respiration, movement and wastes. After a few levels there is too little energy left to support another level.');
+
+P('3.4 Ecosystems and biodiversity');
+G('Define habitat, ecosystem and biodiversity.','Habitat – the place where an organism lives. Ecosystem – a community of organisms interacting with each other and their non-living environment. Biodiversity – the variety of all living things (species, genes and ecosystems) in an area.');
+G('Explain what each natural process is and how it contributes to the environment: energy flow, nutrient cycle, sediment transport, soil formation, water cycle, reproduction.','Energy flow – energy passes from the Sun to producers and through food chains; it powers all life. Nutrient cycle – elements like carbon and nitrogen are recycled by decomposers; keeps soil and water fertile. Sediment transport – waves and currents move sand; this builds and reshapes islands and beaches. Soil formation – rock/coral breaks down and mixes with organic matter; this supports plants. Water cycle – evaporation, condensation and rain; supplies fresh water. Reproduction – organisms produce offspring; keeps populations going.');
+G('Why is biodiversity important?','It provides food, medicines and materials; keeps ecosystems stable and able to recover from change; protects coasts (reefs, mangroves); cleans air and water; supports culture and tourism.');
+G('Define biodiversity loss and list factors that contribute to it.','Biodiversity loss is the decline or disappearance of species and ecosystems in an area. Factors: habitat destruction (clearing land, sand mining), overfishing and overhunting, pollution (plastic, sewage, oil), invasive species (e.g. rats), climate change (sea-level rise, coral bleaching) and natural disasters.');
+G('Explain the effect of natural disasters on ecosystems (e.g. drought, cyclone, tsunami, flooding).','Drought kills plants and dries up fresh water; cyclones and tsunamis break corals, uproot trees and cause coastal erosion; flooding and king tides bring salt water that kills crops like babai and pollutes wells. Habitats are destroyed, populations fall and ecosystems take years to recover.');
+X('Why are atoll ecosystems in Kiribati especially fragile?','Small land area, low height above sea level, thin sandy soils, limited fresh water (the freshwater lens), few species and heavy dependence on reefs – so sea-level rise, drought, storms and pollution can easily damage them.');
+G('Describe the differences between primary succession, secondary succession and a climax community.','Primary succession starts on bare land with no soil (e.g. new sand bank); pioneer species like grasses and creepers colonise first. Secondary succession happens where soil already exists after a disturbance (e.g. after a fire or cleared land) and is faster. A climax community is the final, stable community with many species (e.g. mature coconut and pandanus forest) that stays unless disturbed.');
+/* ================= YEAR 11 TERM 2 CHEMISTRY ================= */
+T(11,2,'Chemistry');
+P('4.4 Isotopes and radioactivity');
+X('What are isotopes? Give an example.','Atoms of the same element with the same number of protons but different numbers of neutrons (so different mass numbers), e.g. carbon-12 and carbon-14; hydrogen-1, -2 and -3.');
+G('What happens to the atomic number and mass number of a nucleus in (i) alpha decay (ii) beta decay?','(i) Alpha decay: atomic number decreases by 2, mass number decreases by 4. (ii) Beta decay: atomic number increases by 1, mass number stays the same.');
+G('All oxygen atoms have 8 protons. Write the atomic symbols for oxygen-16, oxygen-17 and oxygen-18.','Mass number on top, atomic number below: ¹⁶₈O, ¹⁷₈O, ¹⁸₈O.');
+G('Give the atomic number and mass number after alpha decay of: (i) americium-241 (Z = 95) (ii) plutonium-240 (Z = 94) (iii) polonium-210 (Z = 84)','(i) Z = 93, A = 237 (neptunium-237) (ii) Z = 92, A = 236 (uranium-236) (iii) Z = 82, A = 206 (lead-206)');
+G('Give the atomic number and mass number after beta decay of: (i) sodium-22 (Z = 11) (ii) carbon-14 (Z = 6) (iii) caesium-137 (Z = 55)','(i) Z = 12, A = 22 (magnesium-22) (ii) Z = 7, A = 14 (nitrogen-14) (iii) Z = 56, A = 137 (barium-137)');
+G('The half-life of carbon-14 is 5370 years. Find the age of a fossil with carbon-14 that is: (i) half (ii) one-quarter (iii) one-eighth (iv) one-sixteenth of the normal amount.','(i) 1 half-life = 5370 years (ii) 2 half-lives = 10 740 years (iii) 3 half-lives = 16 110 years (iv) 4 half-lives = 21 480 years');
+X('Define half-life.','The time taken for half of the radioactive nuclei in a sample to decay (or for the activity to fall to half).');
+G('List the three types of radiation in order from least penetrating to most penetrating.','Alpha (stopped by paper or skin) → beta (stopped by a few mm of aluminium) → gamma (reduced by thick lead or concrete).');
+G('Why are alpha, beta and gamma radiation called ionising radiation?','They have enough energy to knock electrons off atoms they pass through, turning them into ions. This can damage cells and DNA.');
+G('Alpha particles are 20 times more effective at ionising than beta or gamma. Why may they still be considered the least dangerous?','Because they are the least penetrating – they are stopped by the outer dead layer of skin or a sheet of paper, so from outside the body they cannot reach living cells. (They are very dangerous if swallowed or breathed in.)');
+G('Describe uses of radioisotopes in medicine, industry, agriculture and the home.','Medicine: gamma rays kill cancer cells (radiotherapy), sterilise equipment, tracers (iodine-131) to check organs. Industry: measuring thickness of paper/metal, finding leaks in pipes. Agriculture/food: irradiating food to kill bacteria, tracing fertiliser uptake. Home: americium-241 in smoke detectors. Dating: carbon-14 dating of fossils.');
+
+P('4.4 Nuclear power');
+G('Is nuclear energy renewable or non-renewable? Explain.','Non-renewable – it uses uranium fuel, which is mined from the Earth and will eventually run out.');
+G('List the advantages and disadvantages of nuclear power stations.','Advantages: huge energy from a small amount of fuel, no carbon dioxide during generation (no global warming), reliable all day and night. Disadvantages: radioactive waste that stays dangerous for thousands of years, risk of accidents (Chernobyl, Fukushima), very expensive to build and close, needs expert staff, risk of nuclear weapons.');
+G('Is nuclear energy the best option for Kiribati instead of diesel generators? Discuss.','Most people would say no: Kiribati is small with little land to store waste safely, is low-lying and exposed to sea-level rise, needs expensive technology and experts, and remembers the harm from nuclear testing at Kiritimati. Solar and wind are safer, cheaper renewable options for Kiribati. (Accept a reasoned argument either way.)');
+X('Describe effects of nuclear pollution on people and the environment.','Radiation sickness, burns, cancers (e.g. leukaemia, thyroid cancer), birth defects and genetic mutations in people; contamination of soil, water, fish and crops, which enters food chains and can last for many years.');
+
+P('4.5 Bonding and properties of solids');
+G('In terms of structure and bonding, why do metallic, covalent network and ionic solids have high melting points?','They are all giant structures held together by many strong bonds throughout – metallic bonds (ions in a sea of electrons), covalent bonds (e.g. diamond) or ionic bonds (oppositely charged ions). A lot of energy is needed to break these strong bonds.');
+G('Why can some covalent solids not conduct electricity, while metals are good conductors?','In covalent solids like diamond all electrons are held in bonds, so there are no free charged particles to move. Metals have delocalised electrons that are free to move through the structure and carry charge.');
+X('When can ionic compounds conduct electricity? Why?','When molten or dissolved in water, because the ions are free to move. In the solid state the ions are held fixed in the lattice, so they cannot conduct.');
+G('Why does graphite conduct electricity whereas diamond does not?','In graphite each carbon atom forms only 3 covalent bonds, leaving one delocalised electron per atom that can move between the layers. In diamond each carbon uses all 4 electrons in bonds, so there are no free electrons.');
+G('Explain the physical properties of graphite and diamond based on their structures and bonding.','Diamond: each C bonded to 4 others in a rigid 3D network – extremely hard, very high melting point, does not conduct. Graphite: layers of hexagons with strong bonds within layers but weak forces between layers – soft and slippery (layers slide), high melting point, conducts electricity.');
+G('What are the uses of diamond and graphite?','Diamond: cutting tools, drill tips, jewellery. Graphite: pencil “lead”, lubricant, electrodes in batteries and electrolysis.');
+
+P('4.5 Properties of molecular substances');
+G('Define polar and non-polar molecules.','A polar molecule has an uneven distribution of charge (a partial positive end δ+ and partial negative end δ−) because of different electronegativities and an unsymmetrical shape. A non-polar molecule has an even charge distribution (same atoms, or a symmetrical shape that cancels out).');
+G('Which bond in each pair is more polar? Give reasons and show which atom is partially negative: (i) B–Cl or C–Cl (ii) P–F or P–Cl','(i) B–Cl: electronegativity difference 3.0 − 2.0 = 1.0, larger than C–Cl (3.0 − 2.5 = 0.5), so B–Cl is more polar; Cl is δ−. (ii) P–F: 4.0 − 2.1 = 1.9, larger than P–Cl (3.0 − 2.1 = 0.9), so P–F is more polar; F is δ−.');
+G('Explain whether H_2O is polar or non-polar.','Polar. Oxygen is much more electronegative than hydrogen, so O is δ− and H is δ+, and the molecule is bent (V-shaped), so the charges do not cancel out.');
+G('Explain whether N_2 is polar or non-polar.','Non-polar. Both atoms are the same, so the electrons are shared equally – no difference in electronegativity.');
+G('What is the difference between intermolecular forces and intramolecular forces? Which is stronger?','Intramolecular forces are the covalent bonds within a molecule. Intermolecular forces are the weaker attractions between separate molecules. Intramolecular (covalent) bonds are much stronger.');
+G('Why does water have relatively high melting and boiling points?','Water molecules are held together by strong intermolecular forces called hydrogen bonds (because the molecules are polar), which need a lot of energy to break.');
+G('Give two physical properties of covalent molecular substances.','Low melting and boiling points (many are gases or liquids at room temperature), do not conduct electricity, often insoluble in water (unless polar), soft solids.');
+G('Explain why potassium chloride (KCl) dissolves in water. What is this process called?','Water molecules are polar. The δ− oxygen ends attract K^+ ions and the δ+ hydrogen ends attract Cl^− ions, pulling the ions out of the lattice and surrounding them. This process is called dissolving (hydration / dissociation).');
+
+P('4.6 The mole and concentration');
+G('Define the mole and molar mass.','A mole is the amount of substance containing 6.02 × 10^{23} particles (Avogadro’s number). Molar mass is the mass of one mole of a substance, in g/mol.');
+G('What is the molar mass of H_2, O_2 and I_2? Of NaF and H_2O?','H_2 = 2 g/mol, O_2 = 32 g/mol, I_2 = 254 g/mol. NaF = 23 + 19 = 42 g/mol. H_2O = 2 + 16 = 18 g/mol.');
+G('What amount of magnesium ions is in 0.12 kg of magnesium chloride (MgCl_2)?','M(MgCl_2) = 24 + 2 × 35.5 = 95 g/mol. n = 120 g ÷ 95 = 1.26 mol MgCl_2, which contains 1.26 mol of Mg^{2+} ions.');
+G('Find the mass of 4.8 mol of ammonia (NH_3).','M = 14 + 3 = 17 g/mol. m = n × M = 4.8 × 17 = 81.6 g');
+G('What are the correct units of mass, amount (mole), molar mass, volume and concentration?','Mass – g; amount – mol; molar mass – g/mol (g mol^{−1}); volume – L; concentration – mol/L (mol L^{−1}) or g/L.');
+X('4.0 g of NaOH is dissolved to make 2.0 L of solution. Calculate its concentration in g/L and in mol/L.','c = m ÷ V = 4.0 ÷ 2.0 = 2.0 g/L. M(NaOH) = 40 g/mol, n = 4.0 ÷ 40 = 0.10 mol, c = 0.10 ÷ 2.0 = 0.050 mol/L.');
+G('Convert 0.02 mol/L of silver nitrate (AgNO_3) to g/L.','M(AgNO_3) = 108 + 14 + 48 = 170 g/mol. 0.02 × 170 = 3.4 g/L.');
+X('Describe how to make a standard solution.','Weigh an exact mass of solid, dissolve it in a little distilled water in a beaker, transfer all of it (rinsing the beaker) into a volumetric flask, add distilled water up to the mark, stopper and mix well.');
+
+P('5.3 Redox reactions');
+X('Define oxidation and reduction in terms of oxygen, hydrogen and electrons.','Oxidation: gain of oxygen, loss of hydrogen, loss of electrons. Reduction: loss of oxygen, gain of hydrogen, gain of electrons. Remember “OIL RIG” – Oxidation Is Loss, Reduction Is Gain (of electrons).');
+G('Describe each as an oxidation reaction: (a) C + O_2 → CO_2 (b) H_2S + Br_2 → 2HBr + S','(a) Carbon gains oxygen, so it is oxidised. (b) H_2S loses hydrogen to form S, so it is oxidised.');
+G('Describe each as a reduction reaction: (a) N_2 + 3H_2 → 2NH_3 (b) FeO + C → Fe + CO','(a) Nitrogen gains hydrogen, so it is reduced. (b) FeO loses oxygen to form Fe, so it is reduced.');
+G('Identify the oxidising and reducing agents: (a) 2Na_2S_2O_3 + I_2 → Na_2S_4O_6 + 2NaI (b) 2FeCl_3 + H_2S → 2FeCl_2 + S + 2HCl (c) 3Mg + N_2 → Mg_3N_2 (d) AgCN + CN^− → [Ag(CN)_2]^− (e) FeO + C → Fe + CO','(a) Oxidising agent I_2; reducing agent Na_2S_2O_3. (b) Oxidising agent FeCl_3; reducing agent H_2S. (c) Oxidising agent N_2; reducing agent Mg. (d) Not a redox reaction – no oxidation numbers change, so there are no agents. (e) Oxidising agent FeO; reducing agent C.');
+G('In the electrolysis of copper sulfate, why may it be difficult to get positive results for the tests on gases?','Only small volumes of gas are produced, some gas dissolves in the solution or escapes before it can be collected, and oxygen may react with the electrodes, so there may not be enough gas to relight a splint or give a clear test.');
+X('What happens at each electrode when copper sulfate solution is electrolysed with inert electrodes?','Cathode (−): copper ions gain electrons and pink copper metal is deposited (reduction). Anode (+): oxygen gas bubbles are released (oxidation). The blue colour of the solution fades.');
+
+P('5.4 Energy in chemical reactions');
+G('Describe what happens to atoms during a chemical reaction and how this can release or absorb energy.','Bonds in the reactants are broken (this takes in energy) and the atoms rearrange to form new bonds in the products (this releases energy). If more energy is released making bonds than is used breaking them, the reaction is exothermic; if less, it is endothermic.');
+G('Write word equations for: (a) 2C + O_2 → 2CO (b) H_2 + Cl_2 → 2HCl (c) HCl + NaOH → NaCl + H_2O','(a) carbon + oxygen → carbon monoxide (b) hydrogen + chlorine → hydrogen chloride (c) hydrochloric acid + sodium hydroxide → sodium chloride + water');
+G('Describe exothermic and endothermic reactions and give examples.','Exothermic reactions release heat to the surroundings, so the temperature rises and ΔH is negative, e.g. combustion, neutralisation, respiration, rusting. Endothermic reactions absorb heat, so the temperature falls and ΔH is positive, e.g. photosynthesis, thermal decomposition, dissolving ammonium nitrate.');
+G('Are these exothermic or endothermic? (a) H_2 + Cl_2 → 2HCl, ΔH = −184.6 kJ/mol (b) C + O_2 → CO_2, ΔH = −393.5 kJ/mol','Both are exothermic, because ΔH is negative (heat is released).');
+X('Calculate the heat released when 100 g of water in a reaction warms from 25 °C to 35 °C (c = 4.18 J/g°C).','Q = mcΔT = 100 × 4.18 × 10 = 4180 J (4.18 kJ).');
+G('Steel wool is placed in vinegar. Predict whether the reaction is exothermic or endothermic and how you would know.','It is exothermic – the steel wool slowly corrodes (rusts), which releases heat, so a thermometer in the container shows the temperature rising.');
+
+P('6.3 Alcohols');
+X('What is an alcohol? Give its functional group and general formula.','An organic compound with a hydroxyl group (–OH) bonded to a carbon atom. General formula C_nH_{2n+1}OH.');
+X('Name and write the formula of the first five straight-chain alcohols.','Methanol CH_3OH; ethanol C_2H_5OH; propan-1-ol C_3H_7OH; butan-1-ol C_4H_9OH; pentan-1-ol C_5H_11OH.');
+X('What is fermentation? Write the word equation for making ethanol.','Fermentation is the anaerobic breakdown of sugar by yeast. glucose → ethanol + carbon dioxide (C_6H_12O_6 → 2C_2H_5OH + 2CO_2). It works best warm (about 30–35 °C) with no oxygen.');
+X('Write the balanced equation for the complete combustion of ethanol.','C_2H_5OH + 3O_2 → 2CO_2 + 3H_2O');
+X('Give three uses of ethanol.','Fuel (alone or mixed with petrol), solvent for perfumes, cosmetics and medicines, making vinegar, and methylated spirits; it is also in alcoholic drinks.');
+X('What is formed when ethanol is oxidised with acidified potassium dichromate? What colour change is seen?','Ethanoic acid (via ethanal). The solution changes from orange to green.');
+
+P('6.4 Carboxylic acids');
+G('What is the difference in structure (number of –CH_2– units) between: (a) methanoic and ethanoic acid (b) ethanoic and propanoic acid (c) ethanoic and butanoic acid (d) ethanoic and pentanoic acid?','(a) 1 CH_2 (b) 1 CH_2 (c) 2 CH_2 (d) 3 CH_2');
+G('What term describes organic compounds with the same functional group whose structures differ by a number of –CH_2– units?','A homologous series.');
+G('Do propanol (CH_3CH_2CH_2OH) and butanoic acid (CH_3CH_2CH_2COOH) form a homologous series? Explain.','No. They have different functional groups (–OH hydroxyl in the alcohol, –COOH carboxyl in the acid). Members of a homologous series must have the same functional group.');
+X('How are carboxylic acids named? Name CH_3CH_2COOH.','Take the alkane name with the same number of carbons (including the COOH carbon), drop the “-e” and add “-oic acid”. CH_3CH_2COOH has 3 carbons, so it is propanoic acid.');
+G('Define esterification.','The reaction of a carboxylic acid with an alcohol, using concentrated sulfuric acid as a catalyst, to form an ester and water.');
+G('What is a reversible reaction?','A reaction in which the products can react to form the reactants again, so it can go in both directions (shown by ⇌).');
+G('Explain why the formation of an ester from a carboxylic acid and an alcohol is reversible.','The ester and water produced can react with each other to form the acid and alcohol again, so the reaction never fully completes and reaches equilibrium.');
+G('Give a reason for using concentrated sulfuric acid in esterification.','It acts as a catalyst to speed up the reaction, and it absorbs water, which pushes the reaction towards making more ester.');
+X('Write the word equation for making the ester from ethanoic acid and ethanol. What is a property of esters?','ethanoic acid + ethanol ⇌ ethyl ethanoate + water. Esters have sweet, fruity smells and are used in perfumes and flavourings.');
+X('Write the word equations for ethanoic acid reacting with (a) magnesium (b) sodium hydroxide (c) sodium carbonate.','(a) ethanoic acid + magnesium → magnesium ethanoate + hydrogen (b) ethanoic acid + sodium hydroxide → sodium ethanoate + water (c) ethanoic acid + sodium carbonate → sodium ethanoate + water + carbon dioxide');
+
+/* ================= YEAR 11 TERM 3 PHYSICS ================= */
+T(11,3,'Physics');
+P('7.3 Reflection of light');
+G('State the law of reflection.','The angle of incidence equals the angle of reflection (both measured from the normal), and the incident ray, reflected ray and normal all lie in the same plane.');
+G('Describe what is meant by “lateral inversion”.','The left and right sides of an image in a plane mirror are swapped, e.g. writing appears back-to-front.');
+X('A ray hits a plane mirror at 35° to the normal. What is the angle of reflection? What is the angle between the ray and the mirror surface?','Angle of reflection = 35°. Angle to the mirror surface = 90° − 35° = 55°.');
+X('Describe the image formed by a plane mirror.','Upright, same size as the object, laterally inverted, virtual (cannot be put on a screen), and as far behind the mirror as the object is in front.');
+
+P('7.3 Refraction and dispersion');
+G('What happens to the speed of light when it enters an optically denser medium (higher refractive index)?','It decreases (light slows down) and bends towards the normal.');
+G('What happens to the speed of light when it enters a less dense medium (lower refractive index)?','It increases (light speeds up) and bends away from the normal.');
+G('Light travelling from air into water slows down. Explain why.','Water is optically denser than air (higher refractive index) – light interacts with more particles, so it travels more slowly.');
+G('Light travelling from water into air speeds up. Explain why.','Air is optically less dense (lower refractive index), so light travels faster in it.');
+G('Define refractive index.','The ratio of the speed of light in a vacuum (or air) to the speed of light in the medium: n = c ÷ v. It shows how much a material slows and bends light.');
+G('State Snell’s law in mathematical form.','n_1 sin θ_1 = n_2 sin θ_2 (or n = sin i ÷ sin r when light goes from air into the material).');
+X('Light passes from air (n = 1.0) into glass (n = 1.5) at an angle of incidence of 30°. Find the angle of refraction.','1.0 × sin 30° = 1.5 × sin θ_2 → sin θ_2 = 0.5 ÷ 1.5 = 0.333 → θ_2 = 19.5°.');
+G('Describe the dispersion of white light.','When white light passes through a prism, it splits into a spectrum of seven colours because each colour is refracted by a different amount.');
+G('List the seven colours formed by dispersion of white light.','Red, orange, yellow, green, blue, indigo, violet.');
+G('Explain why dispersion of white light occurs.','Each colour (wavelength) travels at a slightly different speed in glass, so each has a slightly different refractive index and bends by a different amount, separating the colours.');
+M('Which colour bends (refracts) the most in a prism?',['Red','Green','Violet','Yellow'],2,'Violet has the shortest wavelength and slows down the most in glass, so it bends the most. Red bends the least.');
+M('Which colour bends (refracts) the least in a prism?',['Red','Blue','Violet','Indigo'],0,'Red light has the longest wavelength and is refracted least.');
+
+P('7.4 Force and Newton’s laws');
+X('State Newton’s three laws of motion.','1st: an object stays at rest or moves at constant velocity unless a resultant force acts on it. 2nd: F = ma – the acceleration is proportional to the resultant force. 3rd: for every action there is an equal and opposite reaction (forces act in pairs on different objects).');
+X('A net force of 600 N acts on a 1200 kg car. What is its acceleration?','a = F ÷ m = 600 ÷ 1200 = 0.5 m/s²');
+G('Which force keeps the planets orbiting around the Sun, and satellites orbiting around planets?','Gravitational force (gravity) in both cases – it acts as the centripetal force.');
+G('State the centripetal force formula and what each letter means.','F = mv² ÷ r. F = centripetal force (N), m = mass (kg), v = speed (m/s), r = radius of the circle (m).');
+G('A 1.5 kg stone moves in a circle of radius 2 m at 3 m/s. Find the size and direction of the centripetal force.','F = mv² ÷ r = 1.5 × 3² ÷ 2 = 6.75 N, directed towards the centre of the circle.');
+G('A 5 g stone moves in a circle of radius 60 cm at 2 m/s. Find the centripetal force.','F = 0.005 × 2² ÷ 0.6 = 0.033 N towards the centre.');
+G('A 50 N force keeps an object moving in a circle at 2.5 m/s with radius 30 cm. Calculate its mass.','m = F r ÷ v² = 50 × 0.3 ÷ 6.25 = 2.4 kg');
+G('A 600 g ball moves in a circle at 1.5 m/s with a centripetal force of 5 N. Calculate the radius.','r = mv² ÷ F = 0.6 × 1.5² ÷ 5 = 0.27 m');
+
+P('8.4 Heat transfer and gas laws');
+X('Describe the three methods of heat transfer and where each happens.','Conduction – heat passes from particle to particle by vibrations (and free electrons in metals); mainly in solids. Convection – hot fluid expands, becomes less dense and rises, cooler fluid sinks, forming convection currents; in liquids and gases. Radiation – heat travels as infrared waves; needs no medium and can travel through a vacuum.');
+X('Explain how a sea breeze forms during the day.','Land heats up faster than the sea. Air above the land warms, expands and rises. Cooler air from over the sea moves in to replace it, forming a breeze blowing from sea to land.');
+X('Why are shiny, light-coloured surfaces used for water tanks and roofs in hot places?','Shiny and light surfaces are poor absorbers and good reflectors of radiant heat, so they stay cooler.');
+X('What is thermal expansion? Give two examples of how it is allowed for.','When heated, particles vibrate more and move further apart, so materials expand. Examples: gaps left in railway tracks and bridges, power lines hung loosely, bimetallic strips in thermostats.');
+X('State Boyle’s law, Charles’s law and the pressure law.','Boyle’s law: at constant temperature, pressure × volume is constant (P_1V_1 = P_2V_2). Charles’s law: at constant pressure, volume is proportional to absolute temperature (V ÷ T constant). Pressure law: at constant volume, pressure is proportional to absolute temperature (P ÷ T constant). Temperatures must be in kelvin.');
+X('A gas has a volume of 2.0 L at 100 kPa. It is compressed at constant temperature to 0.5 L. What is the new pressure?','P_1V_1 = P_2V_2 → 100 × 2.0 = P_2 × 0.5 → P_2 = 400 kPa.');
+X('Using particles, explain why the pressure of a gas in a sealed can increases when it is heated.','The particles gain kinetic energy and move faster, so they hit the walls more often and with more force, increasing the pressure.');
+
+P('8.4 Specific heat capacity');
+G('Define specific heat capacity.','The amount of energy needed to raise the temperature of 1 kg of a substance by 1 °C (1 K). Unit: J/kg°C (J/kg K).');
+G('How much heat is needed to raise the temperature of 5 kg of water by (a) 12 °C (b) 45 °C? (c) Comment on your answers. (c_w = 4200 J/kg K)','(a) H = mcΔT = 5 × 4200 × 12 = 252 000 J (b) 5 × 4200 × 45 = 945 000 J (c) The larger temperature change needs more energy – energy is directly proportional to temperature change.');
+G('What is the specific heat capacity of lead if 201 J raises 105 g of lead from 35 °C to 50 °C?','c = H ÷ (mΔT) = 201 ÷ (0.105 × 15) = 128 J/kg K');
+G('Find the mass of a copper sample (c = 389 J/kg K) that releases 20 kJ as it cools from 90 °C to 30 °C.','m = H ÷ (cΔT) = 20 000 ÷ (389 × 60) = 0.857 kg');
+G('A 250 g glass jar at 30 °C is given 1.5 kJ of heat. The specific heat capacity of glass is 840 J/kg K. Find (a) the change in temperature (b) the final temperature.','(a) ΔT = H ÷ (mc) = 1500 ÷ (0.25 × 840) = 7.1 °C (b) T_f = 30 + 7.1 = 37.1 °C');
+G('100 g of water heated from 30 °C to 100 °C uses 29 288 J. Find the specific heat capacity of water. How much energy would 500 g need for the same temperature change?','c = 29 288 ÷ (0.1 × 70) = 4184 J/kg°C. For 500 g: H = 0.5 × 4184 × 70 = 146 440 J.');
+X('Why does the sea stay at a more even temperature than the land?','Water has a very high specific heat capacity, so it needs a lot of energy to change its temperature; it heats up and cools down much more slowly than land.');
+
+P('8.5 Magnetism and electromagnetic induction');
+G('State whether these magnetic poles attract or repel: N–N, N–S, S–N, S–S.','N–N repel; N–S attract; S–N attract; S–S repel. (Like poles repel, unlike poles attract.)');
+X('Describe the magnetic field around a bar magnet and around a straight wire carrying a current.','Bar magnet: field lines come out of the N pole and go into the S pole, closest together (strongest) at the poles. Straight wire: circular field lines around the wire; the direction is given by the right-hand grip rule.');
+X('What is electromagnetic induction? Give two ways to increase the induced voltage.','Producing a voltage (and current) in a conductor when it moves through a magnetic field or when the magnetic field around it changes. Increase it by moving the magnet faster, using a stronger magnet, or using more turns on the coil.');
+X('What is the difference between a step-up and a step-down transformer?','A step-up transformer has more turns on the secondary coil than the primary and increases the voltage. A step-down transformer has fewer secondary turns and decreases the voltage. Formula: V_p ÷ V_s = N_p ÷ N_s.');
+G('A transformer has 40 turns on the primary and 160 on the secondary. The input is 100 V. (i) What is the output voltage? (ii) What type of transformer is it?','(i) V_s = V_p × N_s ÷ N_p = 100 × 160 ÷ 40 = 400 V (ii) Step-up transformer.');
+G('A transformer has 400 turns on the primary and 200 on the secondary. The input is 240 V. (i) Output voltage? (ii) Type?','(i) V_s = 240 × 200 ÷ 400 = 120 V (ii) Step-down transformer.');
+
+P('8.6 Electricity transmission and safety');
+G('Explain why electricity is transmitted at high voltages.','For the same power (P = VI), a high voltage means a low current. A low current wastes much less energy as heat in the cables (heat loss depends on I²R), so transmission is more efficient and thinner cables can be used.');
+G('How do the length and thickness of a wire affect its resistance?','Longer wires have more resistance (resistance is proportional to length). Thicker wires have less resistance (resistance decreases as cross-sectional area increases). The material also matters – e.g. copper has lower resistance than iron.');
+G('List five ways of preventing electric shock.','Never touch switches or plugs with wet hands; do not overload sockets; replace damaged cables and plugs; use correctly rated fuses and circuit breakers; make sure appliances are earthed; switch off before repairing; keep water away from appliances; never poke objects into sockets.');
+G('Name the three wires in a three-pin plug and their colours.','Live wire – brown; neutral wire – blue; earth wire – green and yellow stripes. (A fuse is connected to the live wire.)');
+G('Discuss how a fuse helps prevent electric shocks and fires.','A fuse is a thin wire in the live wire. If too much current flows (a fault), the fuse wire overheats and melts, breaking the circuit and cutting off the current before the cables overheat or the appliance becomes dangerous.');
+G('Discuss how a circuit breaker protects against electric shock.','A circuit breaker is an automatic switch. It detects a current that is too high (or a leak of current to earth – an RCD) and trips very quickly to cut off the supply. It can be reset instead of being replaced.');
+G('Discuss how the earth wire prevents electric shocks.','The earth wire connects the metal case of an appliance to the ground. If the live wire touches the case, current flows safely to earth through the low-resistance earth wire instead of through a person, and the large current blows the fuse or trips the breaker.');
+const COL={Biology:'var(--bio)',Chemistry:'var(--chem)',Physics:'var(--phys)'};
+// give every question a stable id
+DATA.forEach(t=>t.topics.forEach((p,pi)=>p.qs.forEach((q,qi)=>{q.id=`${t.y}-${t.t}-${pi}-${qi}`;q.term=t;q.topic=p;})));
+const ALL=[];DATA.forEach(t=>t.topics.forEach(p=>p.qs.forEach(q=>ALL.push(q))));
+function fmt(s){return String(s)
+ .replace(/_\{([^}]+)\}/g,'<sub>$1</sub>')
+ .replace(/_(\d+|[a-z]|[A-Z](?![a-zA-Z]))/g,'<sub>$1</sub>')
+ .replace(/\^\{([^}]+)\}/g,'<sup>$1</sup>')
+ .replace(/\^(\d+|[+\-−])/g,'<sup>$1</sup>');}
+function fmtA(s){return fmt(s).replace(/\s\(((?:[b-l])|(?:ii|iii|iv|v|vi))\)\s/g,(m,x)=>'<br>('+x+') ');}
+function plain(s){return String(s).replace(/<[^>]+>/g,'').replace(/[_^{}]/g,'').toLowerCase();}
+// progress storage (per device)
+let prog={};try{prog=JSON.parse(localStorage.getItem('sci-prog')||'{}')||{};}catch(e){prog={};}
+function save(){try{localStorage.setItem('sci-prog',JSON.stringify(prog));}catch(e){}}
+let year=10;try{year=+localStorage.getItem('sci-year')||10;}catch(e){}
+const app=document.getElementById('app'),titleEl=document.getElementById('title'),backBtn=document.getElementById('back');
+function termOf(y,t){return DATA.find(d=>d.y==y&&d.t==t);}
+function countTerm(T){let n=0,ok=0;T.topics.forEach(p=>p.qs.forEach(q=>{n++;if(prog[q.id]==='ok')ok++;}));return{n,ok};}
+function countTopic(p){let ok=0,no=0;p.qs.forEach(q=>{if(prog[q.id]==='ok')ok++;else if(prog[q.id]==='no')no++;});return{n:p.qs.length,ok,no};}
+function esc(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+
+function qCard(q,num,opts={}){
+  const el=document.createElement('article');el.className='q';el.style.setProperty('--c',COL[q.term.subj]);
+  const src=q.x?'<span class="tag x">Extra practice</span>':'<span class="tag g">From the guide</span>';
+  const where=opts.showWhere?`<span>Y${q.term.y} T${q.term.t} ${q.term.subj}</span>`:'';
+  el.innerHTML=`<div class="meta"><span>Q${num}</span>${src}${where}<span class="st"></span></div><p class="txt">${fmt(q.q)}</p>`;
+  const st=el.querySelector('.st');
+  function showStatus(){const v=prog[q.id];st.className='st '+(v||'');st.textContent=v==='ok'?'✓ Got it':v==='no'?'Review':'';}
+  showStatus();
+  const ansBox=document.createElement('div');
+  function showAnswer(){
+    ansBox.innerHTML=`<div class="ans"><span class="lbl">${q.o?'Explanation':'Model answer'}</span>${fmtA(q.a)}</div>`;
+    if(!q.o){
+      const m=document.createElement('div');m.className='mark';
+      m.innerHTML=`<button class="ok">I got it right</button><button class="no">I need to review this</button>`;
+      const [b1,b2]=m.querySelectorAll('button');
+      const sync=()=>{b1.setAttribute('aria-pressed',prog[q.id]==='ok');b2.setAttribute('aria-pressed',prog[q.id]==='no');showStatus();opts.onMark&&opts.onMark();};
+      b1.onclick=()=>{prog[q.id]='ok';save();sync();};
+      b2.onclick=()=>{prog[q.id]='no';save();sync();};
+      sync();ansBox.appendChild(m);
+    }
+  }
+  if(q.o){
+    const box=document.createElement('div');box.className='opts';
+    q.o.forEach((o,i)=>{const b=document.createElement('button');b.className='opt';b.innerHTML=fmt(o);
+      b.onclick=()=>{if(box.dataset.done)return;box.dataset.done=1;
+        box.querySelectorAll('.opt')[q.c].classList.add('right');
+        if(i!==q.c)b.classList.add('wrong');
+        prog[q.id]=i===q.c?'ok':'no';save();showStatus();showAnswer();opts.onMark&&opts.onMark();};
+      box.appendChild(b);});
+    el.appendChild(box);
+  }else{
+    const r=document.createElement('button');r.className='reveal';r.textContent='Show answer';
+    r.onclick=()=>{r.remove();showAnswer();ansBox.querySelector('.ok')?.focus();};
+    el.appendChild(r);
+  }
+  el.appendChild(ansBox);
+  if(opts.open)el.querySelector('.reveal')?.click();
+  return el;
+}
+
+// ---------- views ----------
+function home(){
+  titleEl.textContent='Science Revision';backBtn.classList.remove('on');
+  const total=ALL.length;
+  app.innerHTML=`<section class="hero"><h2>Year ${year} General Science</h2>
+  <p>Every question from the Kiribati Ministry of Education teacher guides, with a model answer for each. Try the question first, then check yourself.</p>
+  <svg class="wave" viewBox="0 0 600 28" preserveAspectRatio="none" aria-hidden="true"><path d="M0 14 Q 25 2 50 14 T 100 14 T 150 14 T 200 14 T 250 14 T 300 14 T 350 14 T 400 14 T 450 14 T 500 14 T 550 14 T 600 14" fill="none" stroke="currentColor" stroke-width="2"/></svg></section>
+  <div class="seg" role="group" aria-label="Choose year"><button data-y="10" aria-pressed="${year==10}">Year 10</button><button data-y="11" aria-pressed="${year==11}">Year 11</button></div>
+  <div id="terms"></div>
+  <div class="tools"><button class="pill" id="goSearch">Search all ${total} questions</button><button class="pill" id="goReview">My review list</button><button class="pill" id="goReset">Reset my progress</button></div>
+  <footer>Your progress is saved on this device only. Questions marked “Extra practice” were written from the unit notes for topics where the guide has few or no questions.</footer>`;
+  app.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{year=+b.dataset.y;try{localStorage.setItem('sci-year',year)}catch(e){};home();});
+  const box=app.querySelector('#terms');
+  [1,2,3].forEach(t=>{const T=termOf(year,t);const c=countTerm(T);
+    const b=document.createElement('button');b.className='term';b.style.setProperty('--c',COL[T.subj]);
+    b.innerHTML=`<span class="band"></span><span class="in"><span class="t1">Term ${t}</span><div class="t2">${T.subj}</div><div class="meter"><i style="width:${c.n?c.ok/c.n*100:0}%"></i></div><div class="small" style="margin-top:6px">${c.ok} of ${c.n} questions marked correct</div></span>`;
+    b.onclick=()=>go(`#/t/${year}/${t}`);box.appendChild(b);});
+  app.querySelector('#goSearch').onclick=()=>go('#/search');
+  app.querySelector('#goReview').onclick=()=>go('#/review');
+  app.querySelector('#goReset').onclick=()=>{if(confirm('Clear all your ticks and review marks on this device?')){prog={};save();home();}};
+}
+function termView(y,t){
+  const T=termOf(y,t);if(!T)return home();
+  titleEl.textContent=`Year ${y} Term ${t}`;backBtn.classList.add('on');
+  app.style.setProperty('--c',COL[T.subj]);
+  const c=countTerm(T);
+  app.innerHTML=`<div class="thead"><div class="sub">Year ${y} Term ${t}</div><h2>${T.subj}</h2><div class="small">${c.n} questions in ${T.topics.length} topics</div>
+  <div class="tools"><button class="pill main" id="quiz">Quiz me: 10 random questions</button></div></div><div id="list"></div>`;
+  const list=app.querySelector('#list');
+  T.topics.forEach((p,i)=>{const k=countTopic(p);const b=document.createElement('button');b.className='topic';
+    b.innerHTML=`<b>${esc(p.name)}</b><span class="n">${k.ok===k.n?'<span class="done">All done</span>':`${k.ok}/${k.n}`}${k.no?`<br>${k.no} to review`:''}</span>`;
+    b.onclick=()=>go(`#/p/${y}/${t}/${i}`);list.appendChild(b);});
+  app.querySelector('#quiz').onclick=()=>go(`#/quiz/${y}/${t}`);
+}
+function topicView(y,t,i){
+  const T=termOf(y,t),p=T&&T.topics[i];if(!p)return home();
+  titleEl.textContent=p.name;backBtn.classList.add('on');app.style.setProperty('--c',COL[T.subj]);
+  app.innerHTML=`<div class="thead"><div class="sub">Year ${y} Term ${t} ${T.subj}</div><h2>${esc(p.name)}</h2><div class="small">Write or say your answer first, then tap “Show answer”.</div></div><div id="qs"></div>
+  <div class="nav">${i>0?'<button id="prev">Previous topic</button>':''}${i<T.topics.length-1?'<button class="go" id="next">Next topic</button>':''}</div>`;
+  const box=app.querySelector('#qs');p.qs.forEach((q,n)=>box.appendChild(qCard(q,n+1)));
+  app.querySelector('#prev')&&(app.querySelector('#prev').onclick=()=>go(`#/p/${y}/${t}/${i-1}`));
+  app.querySelector('#next')&&(app.querySelector('#next').onclick=()=>go(`#/p/${y}/${t}/${+i+1}`));
+}
+function quizView(y,t){
+  const T=termOf(y,t);if(!T)return home();
+  titleEl.textContent=`Quiz: Year ${y} ${T.subj}`;backBtn.classList.add('on');app.style.setProperty('--c',COL[T.subj]);
+  const pool=[];T.topics.forEach(p=>p.qs.forEach(q=>pool.push(q)));
+  for(let k=pool.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[pool[k],pool[j]]=[pool[j],pool[k]];}
+  const set=pool.slice(0,10);let idx=0;const res={};
+  function draw(){
+    if(idx>=set.length){const ok=Object.values(res).filter(v=>v==='ok').length;
+      app.innerHTML=`<div class="thead"><div class="sub">Quiz finished</div><p class="score">${ok}/${set.length}</p><p class="small">Questions you marked for review are saved in “My review list”.</p><div class="nav"><button id="again" class="go">Another 10 questions</button><button id="home">Back to Term ${t}</button></div></div>`;
+      app.querySelector('#again').onclick=()=>quizView(y,t);app.querySelector('#home').onclick=()=>go(`#/t/${y}/${t}`);window.scrollTo(0,0);return;}
+    const q=set[idx];
+    app.innerHTML=`<div class="quizbar"><span>Question ${idx+1} of ${set.length}</span><span class="small">${esc(q.topic.name)}</span></div><div id="c"></div><div class="nav"><button class="go" id="nx">${idx===set.length-1?'See my score':'Next question'}</button></div>`;
+    app.querySelector('#c').appendChild(qCard(q,idx+1,{onMark:()=>{res[q.id]=prog[q.id];}}));
+    app.querySelector('#nx').onclick=()=>{idx++;draw();window.scrollTo(0,0);};
+  }
+  draw();
+}
+function searchView(){
+  titleEl.textContent='Search';backBtn.classList.add('on');app.style.removeProperty('--c');
+  app.innerHTML=`<div class="thead"><h2>Search questions</h2></div><input class="search" id="s" type="search" placeholder="Try: osmosis, momentum, ionic, half-life" aria-label="Search questions and answers"><div id="r"></div>`;
+  const s=app.querySelector('#s'),r=app.querySelector('#r');
+  const run=()=>{const v=s.value.trim().toLowerCase();r.innerHTML='';if(v.length<2){r.innerHTML='<p class="empty">Type at least two letters to search every question and answer in Year 10 and Year 11.</p>';return;}
+    const hits=ALL.filter(q=>plain(q.q+' '+q.a+' '+q.topic.name).includes(v)).slice(0,60);
+    if(!hits.length){r.innerHTML='<p class="empty">No questions match that word. Check the spelling or try a shorter word.</p>';return;}
+    hits.forEach((q,n)=>r.appendChild(qCard(q,n+1,{showWhere:1})));};
+  s.oninput=run;run();s.focus();
+}
+function reviewView(){
+  titleEl.textContent='My review list';backBtn.classList.add('on');app.style.removeProperty('--c');
+  const list=ALL.filter(q=>prog[q.id]==='no');
+  app.innerHTML=`<div class="thead"><h2>My review list</h2><div class="small">${list.length} question${list.length===1?'':'s'} to practise again. When you get one right, mark it “I got it right” and it leaves this list next time.</div></div><div id="r"></div>`;
+  const r=app.querySelector('#r');
+  if(!list.length)r.innerHTML='<p class="empty">Nothing here yet. When you tap “I need to review this” or miss a multiple-choice question, it is saved here.</p>';
+  list.forEach((q,n)=>r.appendChild(qCard(q,n+1,{showWhere:1})));
+}
+// ---------- router ----------
+function go(h){location.hash=h;}
+function route(){
+  const h=location.hash.split('/');app.style.removeProperty('--c');
+  if(h[1]==='t')termView(h[2],+h[3]);
+  else if(h[1]==='p')topicView(h[2],+h[3],+h[4]);
+  else if(h[1]==='quiz')quizView(h[2],+h[3]);
+  else if(h[1]==='search')searchView();
+  else if(h[1]==='review')reviewView();
+  else home();
+  if(h[1]!=='search')window.scrollTo(0,0);
+}
+backBtn.onclick=()=>{const h=location.hash.split('/');
+  if(h[1]==='p'||h[1]==='quiz')go(`#/t/${h[2]}/${h[3]}`);else go('#/');};
+window.addEventListener('hashchange',route);
+// theme toggle
+const root=document.documentElement;
+try{const th=localStorage.getItem('sci-theme');if(th)root.dataset.theme=th;}catch(e){}
+document.getElementById('themeBtn').onclick=()=>{const dark=root.dataset.theme?root.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;
+  root.dataset.theme=dark?'light':'dark';try{localStorage.setItem('sci-theme',root.dataset.theme)}catch(e){}};
+route();
+</script><script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})</script></body></html>

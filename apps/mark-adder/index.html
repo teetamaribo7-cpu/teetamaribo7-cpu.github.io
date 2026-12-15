@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Exam Mark Adder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&family=Caveat:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: practical teacher's tool, calm and quick
+   IDEA: the cover-page "Check Mark" box of an exam booklet, marked in red pen
+   PICTURE: the mark box itself — strands, weightings, handwritten red marks, big red total
+   COLOUR and TYPE: paper white, ink black, red-pen accent; Libre Franklin + Caveat for marks
+   LAYOUT: mark box first, then class list and strand averages */
+:root{color-scheme:light dark;--bg:light-dark(#f4f1ea,#15130f);--paper:light-dark(#ffffff,#1f1c17);--ink:light-dark(#1a1817,#ece7dd);--mute:light-dark(#6b645a,#a39a8c);--line:light-dark(#2a2622,#5a5248);--soft:light-dark(#e6e0d4,#332e27);--red:light-dark(#d1232a,#ff5a5f);--ok:light-dark(#0d7680,#4fc1c6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:860px;margin:0 auto;padding:20px max(4vw,14px) 60px}
+h1{font-size:clamp(26px,5vw,36px);line-height:1.05;margin:0 0 4px;font-weight:800;text-wrap:balance}
+h2{font-size:20px;margin:0 0 10px;font-weight:800}
+.sub{color:var(--mute);margin:0 0 16px;font-size:15px}
+.paper{background:var(--paper);border:1.5px solid var(--line);border-radius:6px;padding:16px;box-shadow:0 2px 0 var(--soft)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+label{font-size:13px;color:var(--mute);display:block;margin-bottom:4px}
+input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--paper);border:1.5px solid var(--soft);border-radius:6px;padding:10px;min-height:44px;width:100%}
+input:focus,select:focus,button:focus-visible{outline:3px solid color-mix(in srgb,var(--red) 45%,transparent);outline-offset:1px;border-color:var(--red)}
+.f1{flex:2 1 200px}.f2{flex:1 1 140px}
+button{font:inherit;font-weight:600;min-height:44px;padding:0 16px;border-radius:6px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer}
+button.pri{background:var(--red);border-color:var(--red);color:#fff}
+button.sm{min-height:36px;padding:0 10px;font-size:14px}
+table{width:100%;border-collapse:collapse}
+.box{margin-top:14px;border:1.5px solid var(--line)}
+.box th,.box td{border:1.5px solid var(--line);padding:8px 10px;text-align:left}
+.box th{font-size:14px}
+.box td.w{text-align:center;font-weight:600;width:96px}
+.box td.m{width:120px;padding:4px}
+.box .min{display:block;font-size:12px;color:var(--mute);font-style:italic;font-weight:400}
+.mk{font-family:Caveat,cursive;font-size:30px;font-weight:700;color:var(--red);text-align:center;border:0;background:transparent;padding:0 4px;min-height:44px}
+.mk.bad{background:color-mix(in srgb,var(--red) 14%,transparent)}
+.tot td{font-weight:800}
+.big{font-family:Caveat,cursive;color:var(--red);font-size:clamp(40px,9vw,56px);line-height:1;text-align:center;white-space:nowrap}
+.res{display:flex;gap:18px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:14px}
+.res .pct{font-size:15px;color:var(--mute)}
+.res .pct b{color:var(--ink);font-size:20px}
+.err{color:var(--red);font-size:14px;min-height:20px;margin-top:6px}
+section{margin-top:26px}
+.list td,.list th{border-bottom:1px solid var(--soft);padding:9px 6px;text-align:left;vertical-align:middle}
+.list td.n,.list th.n{text-align:right;white-space:nowrap}
+.list .tt{font-family:Caveat,cursive;color:var(--red);font-size:24px;font-weight:700}
+.bars div{display:grid;grid-template-columns:minmax(0,1fr) 140px 64px;gap:10px;align-items:center;padding:6px 0;font-size:14px}
+.bar{height:12px;background:var(--soft);border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--ok)}
+.bars .n{text-align:right;white-space:nowrap}
+.empty{color:var(--mute);padding:14px 0}
+.stats{display:flex;gap:18px;flex-wrap:wrap;margin:6px 0 12px;font-size:15px}.stats b{font-size:20px}
+details{margin-top:14px}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.ed{display:grid;grid-template-columns:minmax(0,1fr) 80px 44px;gap:8px;margin-bottom:8px}
+textarea{width:100%;font:13px/1.4 ui-monospace,monospace;min-height:120px;border:1.5px solid var(--soft);border-radius:6px;padding:8px;background:var(--paper);color:var(--ink)}
+.scan{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;padding-bottom:14px;margin-bottom:14px;border-bottom:1.5px dashed var(--soft)}
+.scan[hidden]{display:none}
+.cam{display:inline-flex;gap:8px;align-items:center;min-height:48px;padding:0 18px;border-radius:6px;background:var(--ink);color:var(--paper);font-weight:800;font-size:16px;margin:0;cursor:pointer}
+.cam.busy{opacity:.6;pointer-events:none}
+#prev{width:100%;max-height:220px;object-fit:contain;border:1px solid var(--soft);border-radius:6px;background:var(--bg)}
+.mk.ai{background:color-mix(in srgb,var(--ok) 12%,transparent)}
+.toast{display:none;position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:10px 16px;border-radius:6px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+@media(max-width:600px){.box td.w{width:70px}.box td.m{width:84px}.bars div{grid-template-columns:minmax(0,1fr) 80px 54px}.list .hide{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Exam mark adder</h1>
+  <p class="sub">Scan or type the Check Mark box. The total adds itself. Nothing is saved — tap Next booklet to start again.</p>
+
+  <div class="paper">
+    <div class="scan" id="scanBox" hidden>
+      <label class="cam" for="cam"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M9 3 7.2 5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.2L15 3H9zm3 5a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>Scan booklet with camera</label>
+      <input id="cam" type="file" accept="image/*" capture="environment" hidden>
+      <span class="sub" id="scanMsg" style="margin:0">Take a photo of the Check Mark box. Marks fill in for you to check.</span>
+      <img id="prev" alt="Scanned booklet" hidden>
+    </div>
+    <table class="box"><thead><tr><th>Strand</th><th style="text-align:center">Weighting</th><th style="text-align:center">Check mark</th></tr></thead>
+      <tbody id="bx"></tbody></table>
+    <div class="err" id="er"></div>
+    <div class="res">
+      <div><div class="big" id="tt">0 / 100</div></div>
+      <div class="pct" id="pc"></div>
+      <div class="row"><button class="pri" id="clr">Next booklet</button></div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="to"></div>
+
+<script>
+{
+const DEF={subject:"KCSE Science 2026",strands:[
+ ["Strand 2. Plant and Animal Systems and Human Body",20,36],
+ ["Strand 3. Heredity, Variation and Ecology",15,27],
+ ["Strand 4. Structure and Properties of Matter",20,36],
+ ["Strand 5. Chemical Reactions",10,18],
+ ["Strand 6. Organic Compounds",10,18],
+ ["Strand 7. Waves and Mechanics",10,18],
+ ["Strand 8. Energy, Electricity and Magnetism",15,27]]};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const S={cfg:JSON.parse(JSON.stringify(DEF))};
+const maxT=()=>S.cfg.strands.reduce((a,s)=>a+(+s[1]||0),0);
+const grade=p=>p>=80?"A":p>=65?"B":p>=50?"C":p>=35?"D":"E";
+function drawBox(vals){
+  $("bx").innerHTML=S.cfg.strands.map((s,i)=>`<tr><td>${esc(s[0])}</td><td class="w">${+s[1]||0}${s[2]?`<span class="min">(${+s[2]}mins)</span>`:""}</td><td class="m"><input class="mk" inputmode="decimal" data-i="${i}" aria-label="Mark for ${esc(s[0])}" value="${vals&&vals[i]!=null?esc(vals[i]):""}"></td></tr>`).join("")
+  +`<tr class="tot"><td style="text-align:right">TOTAL</td><td class="w">${maxT()}</td><td class="m"><div class="mk" id="tt2" style="line-height:44px">0</div></td></tr>`;
+  calc();
+}
+function calc(){
+  let t=0,bad=[];const m=maxT();
+  document.querySelectorAll("#bx input.mk").forEach(e=>{
+    const i=+e.dataset.i,v=e.value.trim(),max=+S.cfg.strands[i][1];
+    const n=v===""?0:Number(v);const ok=v===""||(!isNaN(n)&&n>=0&&n<=max);
+    e.classList.toggle("bad",!ok);if(!ok)bad.push(`${S.cfg.strands[i][0].split(".")[0]}: ${v} is more than ${max}`);else t+=n;
+  });
+  t=Math.round(t*100)/100;
+  $("tt").textContent=`${t} / ${m}`;$("tt2").textContent=t;
+  const p=m?Math.round(t/m*1000)/10:0;
+  $("pc").innerHTML=`Percent <b>${p}%</b> &nbsp; Grade <b>${grade(p)}</b>`;
+  $("er").textContent=bad.join(" · ");
+}
+$("bx").addEventListener("input",calc);
+$("bx").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches("input.mk")){e.preventDefault();const all=[...document.querySelectorAll("#bx input.mk")];const n=all[all.indexOf(e.target)+1];n?n.focus():e.target.blur()}});
+$("clr").onclick=()=>{drawBox();$("prev").hidden=true;$("scanMsg").textContent="Take a photo of the Check Mark box. Marks fill in for you to check.";window.scrollTo({top:0,behavior:"smooth"})};
+drawBox();
+
+// ---- Camera scan (Claude reads the photo) ----
+let sample=null;
+function shrink(file){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>{const k=Math.min(1,1600/Math.max(img.width,img.height));const c=document.createElement("canvas");c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(img.src);c.toBlob(b=>b?res(b):rej(new Error("no image")),"image/jpeg",0.85)};img.onerror=()=>rej(new Error("Could not open that photo"));img.src=URL.createObjectURL(file)})}
+(async()=>{try{sample=await claude.use("sample");if(!sample)return;const l=await sample.limits();if(l&&l.images)$("scanBox").hidden=false}catch(e){}})();
+$("cam").addEventListener("change",async e=>{
+  const f=e.target.files&&e.target.files[0];e.target.value="";if(!f||!sample)return;
+  const lab=document.querySelector(".cam"),msg=$("scanMsg");
+  lab.classList.add("busy");msg.textContent="Reading the marks…";
+  try{
+    const blob=await shrink(f);$("prev").src=URL.createObjectURL(blob);$("prev").hidden=false;
+    const list=S.cfg.strands.map((s,i)=>`${i+1}. ${s[0]} (out of ${s[1]})`).join("\n");
+    const prompt=`This is a photo of the cover page of an exam booklet. It has a table of strands with a "Check Mark" column where a teacher has handwritten the student's mark for each strand (usually in red pen).\n\nThe strands, in order, are:\n${list}\n\nRead the handwritten mark for each strand, in this exact order. Do not use the Weightings column or the printed minutes. If a mark is blank or unreadable, use null.\n\nReply with ONLY JSON: {"marks":[numbers or null, one per strand, ${S.cfg.strands.length} items],"notes":"short note on anything unclear"}`;
+    const r=await sample.json(prompt,{images:[blob],modelTier:"default"});
+    const m=Array.isArray(r&&r.marks)?r.marks:[];
+    drawBox(S.cfg.strands.map((s,i)=>m[i]==null||m[i]===""?"":String(m[i])));
+    document.querySelectorAll("#bx input.mk").forEach((el,i)=>{if(m[i]!=null&&m[i]!=="")el.classList.add("ai")});
+    const miss=m.filter(v=>v==null||v==="").length+Math.max(0,S.cfg.strands.length-m.length);
+    msg.textContent=`Done — check each mark against the photo, the total is ready.${miss?` ${miss} mark(s) could not be read.`:""}${r&&r.notes?" Note: "+String(r.notes):""}`;
+    
+  }catch(err){
+    msg.textContent=err&&err.code==="not_granted"?"Scanning is not allowed here. Type the marks instead.":err&&err.code==="rate_limited"?"Too many scans just now — wait a minute and try again.":"Could not read that photo. Try again with the whole mark box in view and good light.";
+  }finally{lab.classList.remove("busy")}
+});
+}
+</script>
+</body>
+</html>
