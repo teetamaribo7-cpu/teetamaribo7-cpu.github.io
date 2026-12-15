@@ -89,7 +89,7 @@ function makeApi(E){
       return E.lock(function(){ var r = user(me.username);
         if (!same(hashPw(String(q.old || ''), r.salt), r.hash)) fail('Your current password is not correct.');
         if (q.old === q.password) fail('Choose a password that is different from the old one.');
-        setPw(r, checkPw(q.password), false); E.set('Users', r); log(me, 'changePw'); return { token: session(r), user: pub(r) }; });
+        setPw(r, checkPw(q.password), false); E.set('Users', r); if (E.slipDone) E.slipDone(r.username, 'Has chosen their own password'); log(me, 'changePw'); return { token: session(r), user: pub(r) }; });
     }
   };
 
@@ -147,7 +147,7 @@ function makeApi(E){
   };
 
   var admin = {
-    people: function(){ return { students: E.rows('Students').map(function(s){ return { id: s.id, first: s.first, last: s.last, cls: s.cls, active: s.active !== '0' }; }),
+    people: function(){ if (E.slipTabs) E.slipTabs(); return { students: E.rows('Students').map(function(s){ return { id: s.id, first: s.first, last: s.last, cls: s.cls, active: s.active !== '0' }; }),
       users: E.rows('Users').map(function(u){ return { username: u.username, name: u.name, role: u.role, active: u.active !== '0', must: u.must === '1', links: u.role === 'teacher' ? duties(u) : links(u) }; }) }; },
     addStudents: function(q, me){ return E.lock(function(){ var all = E.rows('Students'), n = all.reduce(function(m, s){ return Math.max(m, +s.id.slice(1) || 0); }, 0), seen = {}, out = [], skip = 0;
       all.forEach(function(s){ seen[(s.first + '|' + s.last + '|' + s.cls).toLowerCase()] = 1; });
@@ -159,7 +159,31 @@ function makeApi(E){
       var l = q.role === 'teacher' ? parseDuties(q.links) : parseKids(q.links); if (!l.length) fail('Give this teacher at least one class and subject.');
       var p = tempPw(), r = { username: u, name: str(q.name, 60, 'name'), role: q.role, active: '1', links: l.join(';'), ver: '0' }; setPw(r, p, true); E.add('Users', [r]); log(me, 'addUser', u); return { username: u, password: p }; }); },
     saveUser: function(q, me){ return E.lock(function(){ var r = user(q.username); if (!r || r.role === 'admin') fail('That account was not found.'); r.name = str(q.name, 60, 'name'); r.links = (r.role === 'teacher' ? parseDuties(q.links) : parseKids(q.links)).join(';'); r.active = q.active === false ? '0' : '1'; if (r.active === '0') r.ver = String(+r.ver + 1); E.set('Users', r); log(me, 'saveUser', r.username); return {}; }); },
-    resetPw: function(q, me){ return E.lock(function(){ var r = user(q.username); if (!r || r.role === 'admin') fail('That account was not found.'); var p = tempPw(); setPw(r, p, true); E.set('Users', r); E.cacheDel('f' + E.hmac('f' + r.username)); log(me, 'resetPw', r.username); return { username: r.username, password: p }; }); }
+    // Makes accounts from the 'Add parents' and 'Add teachers' tabs. One row is always one account, so two parents with the same name are never joined.
+    importUsers: function(q, me){ if (!E.slips) fail('This works only with the real Google Sheet.'); return E.lock(function(){
+      var todo = E.slips().filter(function(r){ return !r.username && (r.name || r.kids.length || r.duties); }), taken = {}, studs = E.rows('Students').filter(function(s){ return s.active !== '0'; }), made = [], bad = [], more = false, cls = E.classList();
+      var low = function(v){ return String(v || '').trim().toLowerCase().replace(/\s+/g, ' '); };
+      E.rows('Users').forEach(function(u){ taken[u.username] = 1; });
+      todo.forEach(function(r){ var l;
+        try {
+          if (!r.name) fail('Type the full name.'); str(r.name, 60, 'name');
+          if (r.role === 'parent') {
+            if (!r.kids.length) fail('Type at least one child.');
+            l = r.kids.map(function(k){ if (!k.name) fail('Type the name of the child in ' + k.cls + '.'); var c = normClass(k.cls), m = studs.filter(function(s){ return low(s.first + ' ' + s.last) === low(k.name) && (!c || s.cls === c); });
+              if (!m.length) fail('No student called ' + k.name + (c ? ' in ' + c : '') + '. Check the spelling and the form.'); if (m.length > 1) fail('More than one student is called ' + k.name + (c ? ' in ' + c : '. Type the form too') + '. ' + (c ? 'Add this parent on the website.' : '')); return m[0].id; });
+            l = l.filter(function(x, i){ return l.indexOf(x) === i; });
+          } else {
+            var parts = String(r.duties || '').split(/[,;\n]+/).map(function(x){ return x.trim(); }).filter(Boolean); if (!parts.length) fail('Type the classes and subjects, for example: Form 5A Biology, Form 6 Physics');
+            l = parseDuties(parts.map(function(x){ var m = /^((?:form|year)\s*\d+(?:\s?[a-z]\b)?)\s*[:\-]?\s*(\S.*)$/i.exec(x); if (!m) fail('Cannot read "' + x.slice(0, 40) + '". Write it like this: Form 5A Biology'); var c = normClass(m[1]); if (cls.indexOf(c) < 0) fail('There is no tab called ' + c + ' in the Sheet.'); return { cls: c, subject: m[2].charAt(0).toUpperCase() + m[2].slice(1) }; }));
+          }
+        } catch (e) { if (!e.user) throw e; bad.push({ name: r.name || 'Row ' + r._r, why: e.message }); E.slipSet(r, '', '', 'Please fix: ' + e.message); return; }
+        if (made.length >= 15) { more = true; return; }
+        var w = low(r.name).normalize('NFD').replace(/[^a-z0-9 ]/g, '').split(' ').filter(Boolean), base = (w.length > 1 ? w[0] + '.' + w[w.length - 1] : w[0] || 'user').slice(0, 24), u = base, i = 2; if (u.length < 3) u = base = base + '.slhs'; while (taken[u]) u = base + (i++); taken[u] = 1;
+        var p = tempPw(), x = { username: u, name: String(r.name).trim(), role: r.role, active: '1', links: l.join(';'), ver: '0' }; setPw(x, p, true); made.push([r, x, p]);
+      });
+      if (made.length) { E.add('Users', made.map(function(m){ return m[1]; })); made.forEach(function(m){ E.slipSet(m[0], m[1].username, m[2], 'Account made'); }); log(me, 'importUsers', made.map(function(m){ return m[1].username; }).join(' ')); }
+      return { made: made.length, bad: bad, more: more }; }); },
+    resetPw: function(q, me){ return E.lock(function(){ var r = user(q.username); if (!r || r.role === 'admin') fail('That account was not found.'); var p = tempPw(); setPw(r, p, true); E.set('Users', r); E.cacheDel('f' + E.hmac('f' + r.username)); if (E.slipDone) E.slipDone(r.username, 'New password was made on the website'); log(me, 'resetPw', r.username); return { username: r.username, password: p }; }); }
   };
 
   function own(o, k){ return Object.prototype.hasOwnProperty.call(o, k) ? o[k] : null; }
