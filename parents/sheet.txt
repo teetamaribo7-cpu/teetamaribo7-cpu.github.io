@@ -1,0 +1,113 @@
+// Runs inside the school records Sheet. It works by itself when someone types. It needs no permission.
+// Names: gives each student an ID straight away. Attendance: saves P, S, A or E typed under a date and period.
+var HEAD = 4, LEFT = 5;
+function onOpen(e){ try { var ss = e.source; Object.keys(SLIPW).forEach(function(t){ var s = ss.getSheetByName(t); if (s) slipsNow_(ss, s, 0, 0, 0); }); } catch (x) { console.error(x); } }
+// Add teachers: after the class is chosen, the subject list beside it shows only the subjects of that class.
+function subj_(ss){ var t = ss.getSheetByName('Subjects'), n = t ? t.getLastRow() : 0; return n < 2 ? { by: {}, opt: {} } : subjMap(t.getRange(1, 1, n, t.getLastColumn()).getValues()); }
+function subjLists_(ss, r1, r2){ try { var s = ss.getSheetByName('Add teachers'), t = ss.getSheetByName('Subjects'); r1 = Math.max(2, r1); if (!s || !t || r2 < r1) return; r2 = Math.min(r2, Math.max(r1, s.getLastRow())); var by = subj_(ss).by, box = s.getRange(r1, 2, r2 - r1 + 1, 12), v = box.getValues(), d = box.getDataValidations(), all = SpreadsheetApp.newDataValidation().setAllowInvalid(false).requireValueInRange(t.getRange('A2:A60'), true).build(), made = {};
+  v.forEach(function(row, i){ for (var k = 0; k < 12; k += 2) { var c = normClass(row[k]), m = by[c]; d[i][k + 1] = !m ? all : made[c] = made[c] || SpreadsheetApp.newDataValidation().setAllowInvalid(false).requireValueInList(m.filter(function(x){ return low(x) !== 'form teacher'; }).concat('Form teacher'), true).build(); } }); box.setDataValidations(d); } catch (x) { console.error(x); } }
+function onEdit(e){
+  var at = e.range.getSheet().getName(), E1 = e.range; if (at === 'Subjects') { var ts = E1.getSheet().getParent(), tt = ts.getSheetByName('Add teachers'); if (tt) subjLists_(ts, 2, tt.getLastRow()); return; }
+  if (at === 'Add teachers' && E1.getColumn() < 14 && E1.getColumn() + E1.getNumColumns() > 2) subjLists_(E1.getSheet().getParent(), E1.getRow(), E1.getRow() + E1.getNumRows() - 1);
+  if (SLIPW[e.range.getSheet().getName()]) { var q = e.range; slipsNow_(q.getSheet().getParent(), q.getSheet(), q.getRow(), q.getRow() + q.getNumRows() - 1, q.getColumn()); return; }
+  var r = e.range, s = r.getSheet(), cls = normClass(s.getName()); if (!isClass(cls)) return;
+  var top = Math.max(r.getRow(), HEAD + 1), end = r.getRow() + r.getNumRows() - 1; if (end < top) return;
+  var lock = LockService.getDocumentLock(); if (!lock.tryLock(20000)) { s.getParent().toast('The Sheet is busy. Please type that again.'); return; }
+  try { var ss = s.getParent(), fresh = fixIds_(ss, s, cls), c1 = Math.max(r.getColumn(), LEFT + 1), c2 = r.getColumn() + r.getNumColumns() - 1;
+    fresh.typed.forEach(function(row){ if (row < top || row > end) saveMarks_(ss, s, cls, row, row, LEFT + 1, s.getLastColumn()); });
+    if (c2 >= c1) saveMarks_(ss, s, cls, top, Math.min(end, s.getLastRow()), c1, Math.min(c2, s.getLastColumn()));
+    fresh.typed.forEach(function(row){ if (row >= top && row <= end && c2 < LEFT + 1) saveMarks_(ss, s, cls, row, row, LEFT + 1, s.getLastColumn()); });
+    if (fresh.changed.length) drawRows_(ss, s, fresh.changed);
+  } finally { SpreadsheetApp.flush(); lock.releaseLock(); }
+}
+// Add parents and Add teachers: gives each finished row a username and a first password.
+var SLIPW = { 'Add parents': 12, 'Add teachers': 16, 'Add management': 6 };
+function pass_(name){ return easyPw(name, function(){ return parseInt(Utilities.getUuid().slice(0, 6), 16) % 10; }); }
+function slipsNow_(ss, s, r1, r2, col){ var t = s.getName(), n = SLIPW[t], last = s.getLastRow(); if (last < 2) return; if (r1 && col > n - 3) return;
+  var lock = LockService.getDocumentLock(); if (!lock.tryLock(20000)) { ss.toast('The Sheet is busy. Please type that again.'); return; }
+  try { var have = {}, taken = {}; read_(ss, 'Users', 1).forEach(function(u){ have[u[0]] = taken[u[0]] = 1; }); Object.keys(SLIPW).forEach(function(k){ read_(ss, k, SLIPW[k]).forEach(function(v){ var u = v[SLIPW[k] - 3].trim().toLowerCase(); if (u) taken[u] = 1; }); });
+    var rows = [], names = {}, told = false; s.getRange(2, 1, last - 1, n).getValues().forEach(function(v, i){ v = v.map(function(x){ return String(x).trim(); }); var o = { row: i + 2, role: n === 12 ? 'parent' : n === 6 ? 'admin' : 'teacher', pos: v[1], name: v[0], kids: [], pairs: [], user: v[n - 3].toLowerCase(), pass: v[n - 2], note: v[n - 1] };
+      if (n === 6) ; else if (n === 12) for (var k = 1; k < 9; k += 2) { if (v[k] || v[k + 1]) { o.kids.push({ name: v[k], cls: v[k + 1] }); names[low(v[k])] = 1; } } else for (k = 1; k < 13; k += 2) if (v[k] || v[k + 1]) o.pairs.push({ cls: v[k], subject: v[k + 1] });
+      var edited = o.row >= r1 && o.row <= r2; if (o.user && have[o.user]) { if (edited && n === 6 && /^y/i.test(v[2])) s.getRange(o.row, 3, 1, 4).setValues([['', o.user, pass_(o.name || 'slhs'), 'Ready. New password. Give these to the person.'].map(text_)]); else if (edited && v[0]) told = true; return; } if (o.user && !edited && /^Ready/.test(o.note)) return; o.named = edited && col === 1; rows.push(o); });
+    if (told) ss.toast('That account is already made. To change it, use Accounts on the website.'); if (!rows.length) return;
+    var tabs = {}, list = ss.getSheets().map(function(x){ return [normClass(x.getName()), x]; }).filter(function(x){ return isClass(x[0]); }), studs = [];
+    // only students who are in their class tab now, and have not left
+    if (n === 12) read_(ss, 'StudentIds', 4).forEach(function(g){ if (!names[low(g[1] + ' ' + g[2])]) return; if (!tabs[g[3]]) { var m = tabs[g[3]] = {}, c = list.filter(function(x){ return x[0] === g[3]; })[0], z = c ? c[1].getLastRow() - HEAD : 0; if (z > 0) c[1].getRange(HEAD + 1, 1, z, 4).getValues().forEach(function(v){ if ((v[1] || v[2]) && !/^y/i.test(String(v[3]).trim())) m[String(v[0]).trim()] = 1; }); } if (tabs[g[3]][g[0]]) studs.push({ id: g[0], first: g[1], last: g[2], cls: g[3] }); });
+    var by = n === 16 ? subj_(ss).by : {};
+    rows.forEach(function(o){ var out, was = [o.user, o.pass, o.note], empty = !o.name && !o.kids.length && !o.pairs.length && !(n === 6 && o.pos), half = !o.name || (n === 6 ? !o.pos : n === 12 ? !o.kids.some(function(k){ return k.name; }) : !o.pairs.length);
+      // the username and password come as soon as there is a name, and follow the name if it is corrected before the account is made
+      if (o.name) { var cut = function(x){ return x.replace(/\d+$/, ''); }; if (o.named && o.user && (cut(o.user) !== slipName(o.name, {}) || cut(o.pass) !== cut(easyPw(o.name, function(){ return 0; })))) { delete taken[o.user]; o.user = o.pass = ''; } o.user = o.user || slipName(o.name, taken); o.pass = o.pass || pass_(o.name); }
+      if (empty) out = ['', '', '']; else if (half) out = [o.user, o.pass, !o.name ? 'Type the full name.' : n === 6 ? 'Now type the position.' : n === 12 ? 'Now type the name of the child.' : 'Now choose the class and the subject.'];
+      else try { slipLinks(o, studs, list.map(function(x){ return x[0]; }), by); out = [o.user || slipName(o.name, taken), o.pass || pass_(o.name), 'Ready. Give these to the ' + (n === 6 ? 'person' : o.role) + '.']; } catch (e) { if (!e.user) throw e; out = [o.user, o.pass, 'Please fix: ' + e.message]; }
+      if (out.join('|') !== was.join('|')) s.getRange(o.row, n - 2, 1, 3).setValues([out.map(text_)]); });
+  } finally { SpreadsheetApp.flush(); lock.releaseLock(); }
+}
+function text_(v){ return "'" + String(v == null ? '' : v); }
+function read_(ss, name, w){ var t = ss.getSheetByName(name), n = t ? t.getLastRow() : 0; return n < 2 ? [] : t.getRange(2, 1, n - 1, w).getValues().map(function(r){ return r.map(String); }); }
+function fixIds_(ss, s, cls){
+  var out = { typed: [], changed: [] }, n = s.getLastRow() - HEAD; if (n < 1) return out;
+  var rows = []; s.getRange(HEAD + 1, 1, n, 3).getValues().forEach(function(v, i){ var f = String(v[1]).trim(), l = String(v[2]).trim(); if (!f && !l) return; if (!f) { f = l; l = ''; } rows.push({ row: HEAD + 1 + i, old: String(v[0]).trim(), id: String(v[0]).trim(), first: f.slice(0, 40), last: l.slice(0, 40), cls: cls }); });
+  var reg = read_(ss, 'StudentIds', 4).map(function(r, i){ return { n: i + 2, id: r[0], first: r[1], last: r[2], cls: r[3] }; }), by = {}, ids = [], seen = {};
+  reg.forEach(function(g){ by[g.id] = g; ids.push(g.id); });
+  if (!rows.some(function(r){ var g = by[r.id], bad = !g || seen[r.id] || g.first !== r.first || g.last !== r.last || g.cls !== r.cls; seen[r.id] = 1; return bad; })) return out;
+  matchIds(rows, reg, function(c){ var id = idNext(c, ids); ids.push(id); return id; });
+  var t = ss.getSheetByName('StudentIds');
+  rows.forEach(function(r){ var g = by[r.id]; if (r.id !== r.old) { s.getRange(r.row, 1).setValue(r.id); (r.old ? out.changed : out.typed).push(r.row); }
+    if (!g) t.getRange(t.getLastRow() + 1, 1, 1, 4).setValues([[r.id, r.first, r.last, r.cls].map(text_)]); else if (g.first !== r.first || g.last !== r.last || g.cls !== r.cls) t.getRange(g.n, 1, 1, 4).setValues([[r.id, r.first, r.last, r.cls].map(text_)]); });
+  return out;
+}
+function saveMarks_(ss, s, cls, r1, r2, c1, c2){
+  if (r2 < r1 || c2 < c1) return; var keys = s.getRange(4, c1, 1, c2 - c1 + 1).getValues()[0].map(String), ids = s.getRange(r1, 1, r2 - r1 + 1, 1).getValues(), box = s.getRange(r1, c1, r2 - r1 + 1, c2 - c1 + 1), v = box.getValues(), days = {}, dirty = false, bad = false, noName = false;
+  v.forEach(function(line, i){ var id = String(ids[i][0]).trim(); line.forEach(function(x, j){ var k = keys[j].split('|'), c = String(x).trim().toUpperCase(); if (!k[1]) { if (c) { line[j] = ''; dirty = true; } return; }
+    if (c && !/^[PSAE]$/.test(c)) { c = ''; bad = true; } if (c && !id) { c = ''; noName = true; } if (c !== x) { line[j] = c; dirty = true; }
+    if (id) { var d = days[k[0]] = days[k[0]] || {}; (d[id] = d[id] || {})[k[1]] = c; } }); });
+  if (dirty) box.setValues(v);
+  var t = ss.getSheetByName('Attendance'), all = read_(ss, 'Attendance', 5), now = new Date().toISOString();
+  Object.keys(days).forEach(function(date){ var at = -1; all.forEach(function(r, i){ if (r[0] === date && r[1] === cls) at = i; });
+    var m = at < 0 ? {} : parse(all[at][2]), by = at < 0 ? {} : parse(all[at][3]), diff = false;
+    for (var id in days[date]) for (var p in days[date][id]) { var c = days[date][id][p], had = (m[id] || '')[p - 1] || '-'; if ((c || '-') !== had) { m[id] = putMark(m[id], +p, c); by[p] = ['Google Sheet', now]; diff = true; } }
+    if (!diff) return; var row = [date, cls, JSON.stringify(m), JSON.stringify(by), now]; t.getRange(at < 0 ? t.getLastRow() + 1 : at + 2, 1, 1, 5).setValues([row.map(text_)]); if (at < 0) all.push(row); });
+  if (bad) ss.toast('Use only P (Present), S (Sick), A (Absent) or E (Excused).'); if (noName) ss.toast('Type the student name first, then the attendance.');
+}
+// a different student was typed over an old one: show only the marks that belong to the new student
+function drawRows_(ss, s, rows){ var N = s.getLastColumn() - LEFT, keys = s.getRange(4, LEFT + 1, 1, N).getValues()[0].map(function(k){ return String(k).split('|'); }), by = {};
+  read_(ss, 'Attendance', 5).forEach(function(r){ var m = parse(r[2]); for (var id in m) { by[id] = by[id] || {}; by[id][r[0]] = mergeDay(by[id][r[0]], m[id]); } });
+  rows.forEach(function(row){ var d = by[String(s.getRange(row, 1).getValues()[0][0])] || {}; s.getRange(row, LEFT + 1, 1, N).setValues([keys.map(function(k){ var c = d[k[0]] ? d[k[0]][k[1] - 1] : ''; return c && c !== '-' ? c : ''; })]); }); }
+
+function parse(s){ try { return JSON.parse(s) || {}; } catch (e) { return {}; } }
+function normClass(c){ return String(c || '').toUpperCase().replace(/[;:]/g,' ').replace(/\s+/g,' ').trim().slice(0,24).replace(/^([A-Z]{2,})(\d)/,'$1 $2').replace(/(\d) ([A-Z])$/,'$1$2').replace(/\b([A-Z])([A-Z]+)\b/g, function(m,a,b){ return a + b.toLowerCase(); }); }
+function idStart(c){ var m = /^(?:Form|Year) (\d+) ?([A-Za-z]?)/.exec(c); return 'SLHS' + (m ? m[1] + m[2].toUpperCase() : ''); }
+function idNext(c, ids){ var s = idStart(c), max = 0; ids.forEach(function(i){ var n = String(i).slice(s.length); if (String(i).indexOf(s) === 0 && /^\d{3,}$/.test(n)) max = Math.max(max, +n); }); return s + ('00' + (max + 1)).slice(max + 1 > 999 ? -4 : -3); }
+function isClass(c){ return /^(Form|Year) \S/.test(c); }
+function putMark(s, p, c){ s = String(s || '').slice(0, 7); while (s.length < 7) s += '-'; return s.slice(0, p - 1) + (c || '-') + s.slice(p); }
+function mergeDay(a, b){ if (!a) return b; var o = ''; for (var i = 0; i < 7; i++) o += b[i] && b[i] !== '-' ? b[i] : a[i] || '-'; return o; }
+function dist(a, b){ var p = [], i, j; for (j = 0; j <= b.length; j++) p[j] = j; for (i = 1; i <= a.length; i++) { var q = [i]; for (j = 1; j <= b.length; j++) q[j] = Math.min(p[j] + 1, q[j-1] + 1, p[j-1] + (a[i-1] === b[j-1] ? 0 : 1)); p = q; } return p[b.length]; }
+function matchIds(rows, reg, nextId){
+  var low = function(v){ return String(v || '').trim().toLowerCase().replace(/\s+/g,' '); }, by = {}, used = {}, changed = false, left = [];
+  var near = function(a, b){ return a === b || (a && b && dist(a, b) <= 2 && dist(a, b) * 2 < Math.max(a.length, b.length)); };
+  reg.forEach(function(g){ by[g.id] = g; });
+  var same = function(r, g){ return low(r.first) === low(g.first) && low(r.last) === low(g.last); };
+  rows.forEach(function(r){ var g = by[r.id]; if (r.id && g && !used[r.id] && same(r, g)) used[r.id] = 1; else left.push(r); });
+  // a name that moved away from its own ID (for example after sorting) gets its ID back
+  left = left.filter(function(r){ var g = reg.filter(function(x){ return !used[x.id] && x.cls === r.cls && same(r, x); })[0]; if (!g) return true; used[g.id] = 1; if (r.id !== g.id) { r.id = g.id; r._new = true; changed = true; } return false; });
+  left.forEach(function(r){ var g = by[r.id];
+    if (g && !used[r.id] && near(low(r.first), low(g.first)) && (near(low(r.last), low(g.last)) || !low(g.last))) { used[r.id] = 1; return; } // spelling fix
+    r.id = nextId(r.cls); r._new = true; changed = true; used[r.id] = 1; });
+  return changed;
+}
+function fail(m){ var e = new Error(m); e.user = true; throw e; }
+function str(v, max, name){ v = String(v == null ? '' : v).trim(); if (!v) fail('Enter ' + name + '.'); if (v.length > max) fail('That ' + name + ' is too long.'); return v; }
+function low(v){ return String(v || '').trim().toLowerCase().replace(/\s+/g, ' '); }
+function parseDuties(list){ return (list || []).map(function(d){ var c = normClass(d.cls), s = String(d.subject || '').replace(/[;:]/g,' ').trim().slice(0,40); if (!c || !s) fail('Give each teacher a class and a subject.'); return c + ':' + s; }); }
+function subjMap(rows){ var o = { by: {}, opt: {} }, h = rows[0] || []; for (var j = 1; j < h.length; j++) { var c = normClass(h[j]); if (!isClass(c)) continue; rows.slice(1).forEach(function(r){ var s = String(r[0] || '').trim(), v = String(r[j] || '').trim(); if (!s || !/^(y|o)/i.test(v)) return; (o.by[c] = o.by[c] || []).push(s); if (/^o/i.test(v)) (o.opt[c] = o.opt[c] || []).push(s); }); } return o; }
+function slipLinks(r, studs, cls, by){ var l; if (!r.name) fail('Type the full name.'); str(r.name, 60, 'name');
+  if (r.role === 'parent') { if (!r.kids.length) fail('Type at least one child.');
+    l = r.kids.map(function(k){ if (!k.name) fail('Type the name of the child in ' + k.cls + '.'); var c = normClass(k.cls), m = studs.filter(function(s){ return low(s.first + ' ' + s.last) === low(k.name) && (!c || s.cls === c); });
+      if (!m.length) fail('No student called ' + k.name + (c ? ' in ' + c : '') + '. Check the spelling and the class.'); if (m.length > 1) fail('More than one student is called ' + k.name + (c ? ' in ' + c : '. Type the class too') + '. ' + (c ? 'Add this parent on the website.' : '')); return m[0].id; });
+    return l.filter(function(x, i){ return l.indexOf(x) === i; }); }
+  if (r.role === 'admin') { var pos = String(r.pos || '').replace(/[;:]/g, ' ').trim().slice(0, 60); if (!pos) fail('Type the position.'); return [pos]; }
+  if (!r.pairs.length) fail('Choose a class and a subject.');
+  l = parseDuties(r.pairs.map(function(p){ var k = normClass(p.cls); if (!k) fail('Choose the class for ' + p.subject + '.'); if (cls.indexOf(k) < 0) fail('There is no class called ' + p.cls + '. Choose it from the list.'); if (!p.subject) fail('Choose the subject for ' + k + '.'); var m = by && by[k]; if (m && low(p.subject) !== 'form teacher') { var f = m.filter(function(x){ return low(x) === low(p.subject); })[0]; if (!f) fail(p.subject + ' is not a subject for ' + k + '. Choose another subject.'); return { cls: k, subject: f }; } return { cls: k, subject: p.subject.charAt(0).toUpperCase() + p.subject.slice(1) }; }));
+  return l.filter(function(x, i){ return l.indexOf(x) === i; }); }
+function easyPw(name, digit){ var w = low(name).normalize('NFD').replace(/[^a-z0-9 ]/g, '').split(' ').filter(Boolean), p = (w.length > 1 ? w[0][0] + w[w.length - 1] : w[0] || 'slhs').slice(0, 20), n = 0; while (n < 6) { p += digit(); n++; } return p; }
+function slipName(name, taken){ var w = low(name).normalize('NFD').replace(/[^a-z0-9 ]/g, '').split(' ').filter(Boolean), base = (w[0] || 'user').slice(0, 24), u = base, i = 2; if (u.length < 3) u = base = base + '.slhs'; while (taken[u]) u = base + (i++); taken[u] = 1; return u; }
