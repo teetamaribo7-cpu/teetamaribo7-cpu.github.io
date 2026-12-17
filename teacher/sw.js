@@ -1,5 +1,5 @@
 // Lets the Teacher app open without internet. The page is fetched fresh when there is internet.
-const MINE='slhs-teacher-',V=MINE+'8',FILES=['./','./manifest.webmanifest','../img/signin.webp','../img/crest-round.webp','./icon-180.png','./icon-192.png','./crest.png','../parents/config.js','../parents/sign.js'];
+const MINE='slhs-teacher-',V=MINE+'9',FILES=['./','./manifest.webmanifest','../img/signin.webp','../img/crest-round.webp','./icon-180.png','./icon-192.png','./crest.png','../parents/config.js','../parents/sign.js','../parents/marks.js'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(V).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith(MINE)&&x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin)return;
