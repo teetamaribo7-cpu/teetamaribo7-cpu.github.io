@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Parent, guardian and teacher sign in | St Louis High School</title><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://script.google.com https://script.googleusercontent.com; form-action 'none'; base-uri 'none'">
-<link rel="icon" href="../img/slhs-icon.png"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;600;700;800&display=swap">
+<link rel="icon" href="../img/slhs-icon.png"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><meta name="apple-mobile-web-app-title" content="SLHS Parents"><meta name="theme-color" content="#1c2fae"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;600;700;800&display=swap">
 <style>:root{--k0:#fff;--k1:#0b1c3d;--k2:#4a5873;--k3:#d0d9e6;--k4:#1c2fae;--k5:#eaedfb;--k6:#1b7a45;--k7:#8a5a00;--k8:#b3261e;--k9:#1c2fae;--k10:#8492ab;--k11:#fbe5e3;--k12:#dff2e7}@media screen and (prefers-color-scheme:dark){:root{--k0:#0c1626;--k1:#eaf0fa;--k2:#aebbd2;--k3:#2f405e;--k4:#a9b6ff;--k5:#13233c;--k6:#1f8a50;--k7:#a06a08;--k8:#c5372e;--k9:#2a74c4;--k10:#5d6f90;--k11:#41191a;--k12:#123524}}
 :root{color-scheme:light dark;--bg:var(--k0);--ink:var(--k1);--soft:var(--k2);--line:var(--k3);--blue:#1c2fae;--link:var(--k4);--tint:var(--k5);--P:var(--k6);--S:var(--k7);--A:var(--k8);--E:var(--k9)}
 *{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Albert Sans",system-ui,sans-serif}h1,h2,h3,p{margin:0}h1{font-size:clamp(28px,5vw,40px);line-height:1.1;letter-spacing:-.02em}h2{font-size:23px;line-height:1.2}h3{font-size:18px}
@@ -39,12 +39,16 @@ const nice=d=>new Date(d+'T12:00').toLocaleDateString('en-GB',{weekday:'short',d
 const terms=()=>{const y=B.calendar.map(t=>+t[2].slice(0,4)),a=Math.min(...y,new Date().getFullYear()),o=[];for(let v=a;v<=Math.max(...y);v++)for(const t of [1,2,3])o.push(v+' Term '+t);return o},nowTerm=()=>{const d=today(),l=B.calendar.filter(t=>/^Term/.test(t[0])).sort((a,b)=>a[2]<b[2]?-1:1),n=l.filter(t=>t[2]<=d).pop()||l[0];return n[2].slice(0,4)+' '+n[0]};
 const opts=(l,v)=>l.map(x=>{const [a,b]=Array.isArray(x)?x:[x,x];return `<option value="${esc(a)}"${a===v?' selected':''}>${esc(b)}</option>`}).join('');
 const full=s=>esc((s.first+' '+s.last).trim());
+// The server is slow to answer, so a page asks early for what it will need next. Each early answer is used once, within a minute, and lives only in this tab's memory.
+const early=new Map(),ask=q=>fetch(window.SERVER,{method:'POST',body:JSON.stringify(q),headers:{'Content-Type':'text/plain;charset=utf-8'}}).then(x=>x.json());
+const pre=(action,o={})=>{const p=ask({...o,action,token});p.catch(()=>{});early.set(JSON.stringify([action,o]),{p,t:Date.now()})};
+const mem={get(k){try{return sessionStorage.getItem(k)||''}catch{return ''}},set(k,v){try{sessionStorage.setItem(k,v)}catch{}}};
 async function api(action,o={}){
-  const q={...o,action,token};let r;
-  {try{const x=await fetch(window.SERVER,{method:'POST',body:JSON.stringify(q),headers:{'Content-Type':'text/plain;charset=utf-8'}});r=await x.json()}catch{throw Error('Could not reach the server. Check your internet and try again. What you typed is still here.')}}
+  const q={...o,action,token},k=JSON.stringify([action,o]),had=early.get(k);let r;early.delete(k);if(/^(save|add|del|change|reset|import)/.test(action))early.clear();
+  try{r=await (had&&Date.now()-had.t<6e4?had.p.catch(()=>ask(q)):ask(q))}catch{throw Object.assign(Error('Could not reach the server. Check your internet and try again. What you typed is still here.'),{net:1})}
   if(r.signin&&action!=='me'){drop();login('Your session has ended. Please sign in again.');throw Error('')}
   if(r.error)throw Error(r.error);return r}
-const drop=()=>{token='';me=null;dirty=false;store.set('');chrome()};
+const drop=()=>{early.clear();try{sessionStorage.removeItem('slhs-r');sessionStorage.removeItem('slhs-k')}catch{}token='';me=null;dirty=false;store.set('');chrome()};
 function chrome(){$('#who').textContent=me?me.name+(me.role==='admin'?', administrator':me.role==='teacher'?', teacher':', parent or guardian'):'For parents, guardians and teachers';$('#out').hidden=!me;$('#pw').hidden=!me||me.must}
 function say(t,bad,at){$$('.msg').forEach(e=>e.remove());if(!t)return;const p=document.createElement('p');p.className='msg '+(bad?'bad':'good');p.setAttribute('role',bad?'alert':'status');p.textContent=t;(at||M).prepend(p);p.scrollIntoView({block:'nearest'})}
 async function busy(b,f,at){if(b)b.disabled=true;try{return await f()}catch(e){if(e.message)say(e.message,1,at);else throw e}finally{if(b)b.disabled=false}}
@@ -54,12 +58,12 @@ addEventListener('beforeunload',e=>{if(dirty)e.preventDefault()});
 
 function login(note){M.innerHTML=`<form class="narrow"><h1>Sign in</h1><p class="soft" style="margin-top:10px">Use the username and password from the school. Teachers can also use the <a href="../teacher/">Teacher app</a>.</p>${note?`<p class="msg">${esc(note)}</p>`:''}
 <label>Username<input name="u" autocomplete="username" autocapitalize="none" spellcheck="false" required></label><label>Password<input name="p" type="password" autocomplete="current-password" required></label><button class="p">Sign in</button>
-<p class="soft sm" style="margin-top:18px">Forgot your password? Ask the school to give you a new one.</p></form>`;
+<p class="soft sm" style="margin-top:18px">Forgot your password? Ask the school to give you a new one.</p>${matchMedia('(display-mode:standalone)').matches||navigator.standalone?'':`<details style="margin-top:22px"><summary style="cursor:pointer;font-weight:700;padding:8px 0">Put this page on your phone</summary><p style="margin-top:6px"><b>iPhone:</b> open this page in Safari, press Share, then <b>Add to Home Screen</b>.</p><p style="margin-top:8px"><b>Android:</b> open this page in Chrome, press the three dots, then <b>Add to Home screen</b>.</p></details>`}</form>`;
 const f=$('form',M),go=(u,p)=>safe($('.p',f),async()=>{const r=await api('login',{username:u,password:p});enter(r)},f);
 f.onsubmit=e=>{e.preventDefault();go(f.u.value,f.p.value)}}
 function setup(){M.innerHTML=`<form class="narrow"><h1>First-time setup</h1><p class="soft" style="margin-top:10px">This makes the administrator account. The setup code is in the Settings tab of your private Google Sheet.</p><label>Setup code<input name="c" autocomplete="off" required></label><label>Your name<input name="n" autocomplete="name" required></label><label>Choose a username<input name="u" autocomplete="username" autocapitalize="none" required></label><label>Choose a password<input name="p" type="password" autocomplete="new-password" minlength="8" required></label><button class="p">Create administrator</button></form>`;
 const f=$('form',M);f.onsubmit=e=>{e.preventDefault();safe($('.p',f),async()=>enter(await api('setup',{code:f.c.value,name:f.n.value,username:f.u.value,password:f.p.value})),f)}}
-function enter(r){if(r.token){token=r.token;store.set(token)}me=r.user;chrome();me.must?changePw():home()}
+function enter(r){if(r.token){token=r.token;store.set(token)}me=r.user;mem.set('slhs-r',me.role);chrome();me.must?changePw():home()}
 function changePw(){M.innerHTML=`<form class="narrow"><h1>${me.must?'Choose your own password':'Change password'}</h1><p class="soft" style="margin-top:10px">Use at least 8 characters. Do not share it with anyone.</p><label>${me.must?'Password the school gave you':'Current password'}<input name="o" type="password" autocomplete="current-password" required></label><label>New password<input name="p" type="password" autocomplete="new-password" minlength="8" required></label><label>New password again<input name="q" type="password" autocomplete="new-password" required></label><button class="p">Save new password</button>${me.must?'':'<button type="button" id="bk">Go back</button>'}</form>`;
 const f=$('form',M);if($('#bk'))$('#bk').onclick=home;f.onsubmit=e=>{e.preventDefault();if(f.p.value!==f.q.value)return say('The two new passwords are not the same.',1,f);safe($('.p',f),async()=>{enter(await api('changePw',{old:f.o.value,password:f.p.value}));say('Your new password is saved.')},f)}}
 $('#out').onclick=()=>{if(!leave())return;api('logout').catch(()=>{});drop();login()};$('#pw').onclick=()=>{if(leave())changePw()};
@@ -67,7 +71,7 @@ const home=()=>me.role==='parent'?parentHome():staffHome();
 
 async function parentHome(){M.innerHTML='<p>Loading…</p>';await safe(null,async()=>{const [{children:c},{list:nl}]=await Promise.all([api('children'),api('myNotices')]);if(!c.length){M.innerHTML='<h1>No child is linked yet</h1><p>Ask the school to link your child to this account.</p>';return}
 M.innerHTML=note(nl)+(c.length>1?`<label class="noprint" style="max-width:340px;margin-bottom:26px">Choose your child<select id="kid">${opts(c.map(s=>[s.id,(s.first+' '+s.last).trim()]))}</select></label>`:'')+'<div id="r"></div>';
-const go=async id=>{const n=++seq;$('#r').innerHTML='<p>Loading…</p>';const r=await api('child',{sid:id});if(n===seq)report(r,$('#r'),()=>go(id))};if($('#kid'))$('#kid').onchange=e=>safe(null,()=>go(e.target.value));await go(c[0].id)})}
+const go=async id=>{const n=++seq;mem.set('slhs-k',id);$('#r').innerHTML='<p>Loading…</p>';const r=await api('child',{sid:id});if(n===seq)report(r,$('#r'),()=>go(id))};if($('#kid'))$('#kid').onchange=e=>safe(null,()=>go(e.target.value));const first=(c.find(s=>s.id===mem.get('slhs-k'))||c[0]).id;if($('#kid'))$('#kid').value=first;await go(first);c.filter(s=>s.id!==first).slice(0,4).forEach(s=>pre('child',{sid:s.id}))})}
 const now=r=>{const d=today();return (r.spans.filter(x=>x[1]<=d).pop()||r.spans[0]||[''])[0]};
 function card(r,t){const s=r.student,sp=r.spans.find(x=>x[0]===t),gr=p=>(r.grades.find(g=>p>=g[1])||['E'])[0],ms=r.marks.filter(x=>x.term===t),cs=r.comments.filter(x=>x.term===t),su=[...new Set([...ms,...cs].map(x=>x.subject))].sort(),mean=l=>l.reduce((a,b)=>a+b,0)/l.length;
 const bh=sp?r.behaviour.filter(b=>b.date>=sp[1]&&b.date<=sp[2]):[],bn=k=>{const c={};bh.filter(b=>b.kind===k).forEach(b=>c[b.type]=(c[b.type]||0)+1);return Object.entries(c).map(([t,n])=>esc(t)+(n>1?' ('+n+')':'')).join(', ')};
@@ -175,7 +179,8 @@ if(pa)$('#fs').oninput=e=>{const q=e.target.value.toLowerCase().trim();$('#fr').
 const take=()=>{const c=$('#kc').value.trim(),s=$('#ks').value.trim();if(c&&s){l.push({cls:c,subject:s});$('#kc').value=$('#ks').value='';k()}};if(!pa)$('#ka').onclick=take;
 f.onsubmit=e=>{e.preventDefault();if(!pa)take();safe($('.p',f),async()=>{const q={role:u.role,username:u.username||f.u.value,name:f.n.value,links:l,active:f.a?f.a.value==='1':true};if(u.username){await api('saveUser',q);await vAcc();say('Account saved.')}else slip(await api('addUser',q))},f)}}}
 
-async function start(){token=store.get();if(token){try{const r=await api('me');return enter(r)}catch{token='';store.set('')}}
-const s=await api('status');s.ready?login():setup()}
+async function start(){token=store.get();if(token){const role=mem.get('slhs-r'),kid=mem.get('slhs-k');if(role==='parent'){pre('children');pre('myNotices');if(kid)pre('child',{sid:kid})}else if(role)pre('boot');
+try{const r=await api('me');return enter(r)}catch(e){if(e.net)throw e;token='';store.set('');early.clear()}}
+login();api('status').then(s=>{if(!s.ready&&!me&&!$('[name=u]')?.value)setup()}).catch(()=>{})}
 start().catch(e=>{M.innerHTML='<h1>The page could not open</h1><p>Check your internet, then open the page again.</p>'});
-}</script></body></html>
+}</script><script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})</script></body></html>
