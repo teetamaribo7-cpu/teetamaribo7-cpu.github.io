@@ -1406,7 +1406,7 @@ function ask(msg, yesLabel, onYes) {
   d.querySelector('#askYes').onclick = () => { d.remove(); onYes(); };
 }
 function setNav(html) { $nav.innerHTML = html ? '<div class="navbar"><div class="in">' + html + '</div></div>' : ''; }
-function setTitle(t) { document.getElementById('hdrTitle').textContent = t; document.title = t === 'HPE Revision' ? 'St Louis HPE Revision' : t + ' · St Louis HPE Revision'; }
+function setTitle(t) { document.getElementById('hdrTitle').textContent = t; document.title = t === 'HPE Revision' ? 'Health and PE Revision, Years 10 and 11 (KCSE) | St Louis High School, Kiribati' : t + ' · St Louis HPE Revision'; }
 function pillFor(p) {
   if (p == null) return '<span class="pill">New</span>';
   return '<span class="pill ' + (p >= 80 ? 'ok' : p >= 50 ? 'warn' : 'bad') + '">' + p + '%</span>';
