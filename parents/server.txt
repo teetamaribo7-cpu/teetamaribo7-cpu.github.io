@@ -190,9 +190,9 @@ var ENV = {
   prop: function(k, v){ var P = PropertiesService.getScriptProperties(); if (v === undefined) return P.getProperty(k); P.setProperty(k, v); return v; },
   // The lesson plan writer. The key is a script property, GEMINI_KEY, that the school adds in Project Settings. It never leaves the server.
   ai: function(body){ var P = PropertiesService.getScriptProperties(), k = P.getProperty('GEMINI_KEY'); if (!k) return { code: 0, text: 'nokey' };
-    var models = [P.getProperty('GEMINI_MODEL') || 'gemini-flash-latest', 'gemini-2.5-flash'], r;
+    var models = [P.getProperty('GEMINI_MODEL') || 'gemini-flash-latest', 'gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-flash-latest'], r;
     for (var i = 0; i < models.length; i++) { r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(models[i]) + ':generateContent', { method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': k }, payload: JSON.stringify(body), muteHttpExceptions: true });
-      var c = r.getResponseCode(); if (c !== 404 && c !== 503 && c !== 500) break; }
+      var c = r.getResponseCode(); if (c !== 404 && c !== 503 && c !== 500) break; if (c !== 404) Utilities.sleep(1500); }
     return { code: r.getResponseCode(), text: r.getContentText() }; },
   mail: function(to, subject, text){ MailApp.sendEmail({ to: to, subject: subject, body: text, name: 'St Louis High School records' }); },
   add: function(t, list){ if (t === 'Students') { forget_(); putStudents_(list); ENV.add('StudentIds', list); delete _c[t]; return; } var s = sheet_(t), h = TABLES[t], n = s.getLastRow() + 1; if (n + list.length > s.getMaxRows()) s.insertRowsAfter(s.getMaxRows(), list.length + 200);
