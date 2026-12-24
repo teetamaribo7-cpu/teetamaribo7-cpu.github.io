@@ -1,0 +1,707 @@
+// School records server. Setup: choose the function "setup" above and press Run once.
+// Keep the Google Sheet private. Never share it with parents.
+function setup(){
+  var P = PropertiesService.getScriptProperties();
+  if (!P.getProperty('PEPPER')) P.setProperty('PEPPER', Utilities.getUuid() + Utilities.getUuid());
+  var id = P.getProperty('SHEET'), ss;
+  if (id) ss = SpreadsheetApp.openById(id); else { ss = SpreadsheetApp.create('School records - PRIVATE'); P.setProperty('SHEET', ss.getId()); }
+  Object.keys(TABLES).forEach(function(t){ if (t !== 'Students' && !ss.getSheetByName(t)) { var s = ss.insertSheet(t); s.getRange(1, 1, 1, TABLES[t].length).setValues([TABLES[t]]).setFontWeight('bold'); s.setFrozenRows(1); } });
+  var d = ss.getSheetByName('Sheet1'); if (d) ss.deleteSheet(d);
+  ['StudentIds','Log'].forEach(function(t){ ss.getSheetByName(t).hideSheet(); });
+  var st = ss.getSheetByName('Settings');
+  if (st.getLastRow() < 2) st.appendRow(['Setup code', "'" + Utilities.getUuid().slice(0, 8)]);
+  console.log('Ready. Open this private sheet and look at the Settings tab for your setup code: ' + ss.getUrl());
+}
+// Makes the 16 class tabs with every school day and period. Choose "setupClasses" above and press Run. It is safe to run again.
+var LEVELS = [7, 8, 9, 10, 11, 12, 13], HOUSES = ['Aquinas','Chanel','Marcellin','Louis'], HEAD = 4, LEFT = 5, ROWS = 64;
+function setupClasses(){
+  var t0 = Date.now(), ss = book_(), i, y;
+  ['Form 3','Form 4','Form 5','Form 6','Form 7'].forEach(function(n){ var s = ss.getSheetByName(n); if (s && s.getLastRow() < 2) ss.deleteSheet(s); }); // only the empty first tabs
+  if (!ss.getSheetByName('Term dates')) { var d = ss.insertSheet('Term dates'); d.getRange(1, 1, CAL.length + 1, 4).setNumberFormat('@').setValues([['Term','Year levels','First day','Last day']].concat(CAL)); d.getRange(1, 1, 1, 4).setFontWeight('bold').setBackground('#1c2fae').setFontColor('#ffffff'); d.setFrozenRows(1); d.setColumnWidths(1, 4, 170); }
+  var order = ['READ ME','Term dates'], made = 0, wait = [];
+  for (y = 0; y < LEVELS.length; y++) { var like = null;
+    for (i = 0; i < HOUSES.length; i++) { var n = 'Year ' + LEVELS[y] + ' ' + HOUSES[i], s = ss.getSheetByName(n);
+      if (!s && !slots_(n).length) { wait.push('Year ' + LEVELS[y]); break; }
+      if (!s) {
+        if (Date.now() - t0 > 240000) { console.log('Not finished. Press Run again.'); return; }
+        if (like) { s = like.copyTo(ss).setName(n); s.showSheet(); } else s = buildClass_(ss, n);
+        s.getRange(1, 2).setValue(n); s.getRange('A:A').protect().setWarningOnly(true).setDescription('IDs are filled in by the website'); SpreadsheetApp.flush(); made++;
+      }
+      if (!like && s.getLastRow() <= HEAD) like = s; order.push(n); } }
+  var h = ss.getSheetByName('READ ME') || ss.insertSheet('READ ME', 0); h.clear(); h.setColumnWidth(1, 760); h.getRange(1, 1, HELP.length, 1).setValues(HELP.map(function(x){ return [x]; })).setWrap(true); h.getRange(1, 1).setFontWeight('bold').setFontSize(14);
+  order.forEach(function(n, k){ if (!ss.getSheetByName(n)) return; ss.setActiveSheet(ss.getSheetByName(n)); ss.moveActiveSheet(k + 1); });
+  console.log('Finished. ' + made + ' class tabs were made.' + (wait.length ? ' Not made yet, because the Term dates tab has no terms for them: ' + wait.join(', ') + '.' : ''));
+}
+function calendar_(){ if (_c._cal) return _c._cal; var s = book_().getSheetByName('Term dates'); if (!s || s.getLastRow() < 2) return _c._cal = CAL; var tz = book_().getSpreadsheetTimeZone();
+  return _c._cal = s.getRange(2, 1, s.getLastRow() - 1, 4).getValues().map(function(r){ return r.map(function(v){ return v instanceof Date ? Utilities.formatDate(v, tz, 'yyyy-MM-dd') : String(v).trim(); }); }).filter(function(r){ return isDate(r[2]) && isDate(r[3]); }); }
+// every school day and period for a class, with an empty column between terms
+function holidays_(){ var o = {}; ENV.rows('Events').forEach(function(x){ if (!/^public holiday/i.test(String(x.title || '').trim()) || !isDate(x.from)) return; var to = isDate(x.to) && x.to >= x.from ? x.to : x.from; for (var d = Date.parse(x.from); d <= Date.parse(to); d += 864e5) o[new Date(d).toISOString().slice(0, 10)] = 1; }); return o; }
+// Takes the columns of public holidays out of every class tab. Choose "removeHolidays" above and press Run after adding holidays to the Events tab.
+function removeHolidays(){ var ss = book_(), hol = holidays_(), cut = 0; formTabs_(ss).forEach(function(s){ var N = s.getLastColumn() - LEFT; if (N < 1) return; var keys = s.getRange(HEAD, LEFT + 1, 1, N).getValues()[0], runs = [];
+    keys.forEach(function(k, j){ var d = String(k).split('|')[0]; if (hol[d]) { var c = LEFT + 1 + j, x = runs[runs.length - 1]; if (x && x[1] === c - 1) x[1] = c; else runs.push([c, c]); } });
+    runs.reverse().forEach(function(r){ s.deleteColumns(r[0], r[1] - r[0] + 1); cut += r[1] - r[0] + 1; }); });
+  formTabs_(ss).forEach(function(s){ relabel_(s); }); console.log('Finished. ' + cut + ' holiday columns were taken out of the class tabs.'); }
+// Writes "Term 1, week 7" above the first day of each week, when that label was lost.
+function relabel_(s){ var N = s.getLastColumn() - LEFT; if (N < 1) return; var wk = {}; slots_(normClass(s.getName())).forEach(function(x){ if (x) wk[x.date] = x.term + ', week ' + x.week; });
+  var keys = s.getRange(HEAD, LEFT + 1, 1, N).getValues()[0], top = s.getRange(1, LEFT + 1, 1, N).getValues()[0], last = '', fix = 0;
+  keys.forEach(function(k, j){ var w = wk[String(k).split('|')[0]] || ''; if (w && w !== last && top[j] === '') { s.getRange(1, LEFT + 1 + j).setValue(w); fix++; } if (k !== '') last = w; else last = ''; }); return fix; }
+function relabelAll(){ var n = 0; formTabs_(book_()).forEach(function(s){ n += relabel_(s) || 0; }); console.log('Finished. ' + n + ' week labels were written.'); }
+function slots_(cls){ var y = (/^Year (\d+)/.exec(cls) || [])[1], out = [], M = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'], D = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  var hol = holidays_(); calendar_().filter(function(t){ return /^Term/.test(t[0]) && t[1].split(/\D+/).indexOf(y) >= 0; }).sort(function(a, b){ return a[2] < b[2] ? -1 : 1; }).forEach(function(t, k){ if (k) out.push(null); var wk = 1;
+    for (var d = Date.parse(t[2]); d <= Date.parse(t[3]); d += 864e5) { var x = new Date(d), iso = x.toISOString().slice(0, 10), n = hol[iso] ? 0 : periodsOn(iso); if (x.getUTCDay() === 1 && iso !== t[2]) wk++;
+      for (var p = 1; p <= n; p++) out.push({ date: iso, p: p, n: n, term: t[0], week: wk, label: D[x.getUTCDay()] + ' ' + x.getUTCDate() + ' ' + M[x.getUTCMonth()] }); } });
+  return out; }
+function buildClass_(ss, name){
+  var sl = slots_(name), N = sl.length, s = ss.insertSheet(name), top = [[],[],[],[]], last = '';
+  s.deleteRows(HEAD + ROWS + 1, s.getMaxRows() - HEAD - ROWS); s.insertColumnsAfter(s.getMaxColumns(), LEFT + N - s.getMaxColumns());
+  sl.forEach(function(x){ var w = x ? x.term + ', week ' + x.week : ''; top[0].push(x && w !== last ? w : ''); last = w; top[1].push(x && x.p === 1 ? x.label : ''); top[2].push(x ? String(x.p) : ''); top[3].push(x ? x.date + '|' + x.p : ''); });
+  s.getRange(1, LEFT + 1, HEAD, N).setNumberFormat('@').setValues(top); s.getRange(1, 1, HEAD, LEFT).setValues([['',name,'','',''],['','','','',''],['ID (automatic)','First name','Last name','Left school? (yes)','Gender (M or F)'],['','','','','']]);
+  s.getRange(1, 1, HEAD, LEFT + N).setFontWeight('bold').setBackground('#1c2fae').setFontColor('#ffffff'); s.getRange(3, LEFT + 1, 1, N).setBackground('#eaedfb').setFontColor('#0b1c3d'); s.getRange(2, LEFT + 1, 2, N).setHorizontalAlignment('center'); s.getRange(1, 2).setFontSize(13);
+  var edge = [], start = LEFT + 1, body = s.getRange(HEAD + 1, LEFT + 1, ROWS, N);
+  sl.forEach(function(x, i){ var c = LEFT + 1 + i;
+    if (!x) { s.getRange(1, c, HEAD + ROWS, 1).setBackground('#ffd21f'); s.getRange(1, start, 1, c - start).shiftColumnGroupDepth(1); start = c + 1; return; }
+    if (x.p === 1) { s.getRange(2, c, 1, x.n).merge(); edge.push(s.getRange(2, c, HEAD + ROWS - 1, 1).getA1Notation()); } });
+  s.getRange(1, start, 1, LEFT + N + 1 - start).shiftColumnGroupDepth(1);
+  s.getRangeList(edge).setBorder(null, true, null, null, null, null, '#8a93b8', SpreadsheetApp.BorderStyle.SOLID_MEDIUM);
+  body.setHorizontalAlignment('center'); s.setConditionalFormatRules([['P','#c9ecd5'],['S','#ffe6a8'],['A','#f5b5b0'],['E','#c5d6fb']].map(function(k){ return SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo(k[0]).setBackground(k[1]).setRanges([body]).build(); }));
+  s.setColumnWidths(LEFT + 1, N, 27); s.setColumnWidth(1, 60); s.setColumnWidths(2, 2, 140); s.setColumnWidth(4, 80); s.setColumnWidth(5, 80); s.getRange(HEAD + 1, 5, ROWS, 1).setDataValidation(SpreadsheetApp.newDataValidation().setAllowInvalid(false).requireValueInList(['M','F'], true).build()); s.getRange(HEAD + 1, 1, ROWS, 1).setFontColor('#777777'); s.hideRows(4); s.setFrozenRows(HEAD); s.setFrozenColumns(3);
+  return s; }
+function classTab_(cls){ return formTabs_(book_()).filter(function(x){ return normClass(x.getName()) === cls; })[0]; }
+function paint_(cls, date, p, col){ var s = classTab_(cls); if (!s) return false; var n = s.getLastRow() - HEAD, N = s.getLastColumn() - LEFT; if (n < 1 || N < 1) return false;
+  var c = s.getRange(4, LEFT + 1, 1, N).getValues()[0].map(String).indexOf(date + '|' + p); if (c < 0) return false;
+  var ids = s.getRange(HEAD + 1, 1, n, 1).getValues(), r = s.getRange(HEAD + 1, LEFT + 1 + c, n, 1), old = r.getValues(); r.setValues(ids.map(function(x, i){ return [x[0] in col ? col[x[0]] : old[i][0]]; })); return true; }
+// draws one class again from the saved records, for example after names were sorted or a student moved
+function repaint_(cls){ var s = classTab_(cls); if (!s) return; var n = s.getLastRow() - HEAD, N = s.getLastColumn() - LEFT; if (n < 1 || N < 1) return; var by = {};
+  ENV.rows('Attendance').forEach(function(r){ var m = parse(r.marks); for (var id in m) { by[id] = by[id] || {}; by[id][r.date] = mergeDay(by[id][r.date], m[id]); } });
+  var keys = s.getRange(4, LEFT + 1, 1, N).getValues()[0].map(function(k){ k = String(k).split('|'); return k[1] ? [k[0], +k[1] - 1] : null; }), ids = s.getRange(HEAD + 1, 1, n, 1).getValues();
+  s.getRange(HEAD + 1, LEFT + 1, n, N).setValues(ids.map(function(x){ var d = by[x[0]]; return keys.map(function(k){ var v = k && d && d[k[0]] ? d[k[0]][k[1]] : ''; return v && v !== '-' ? v : ''; }); })); }
+var HELP = ['How to use this file',
+  'Each class has its own tab, such as Year 10 Aquinas. Type the first name and last name, one student on each row under the blue heading.',
+  'Leave the ID column empty. It is filled in by itself a few seconds after you type the name.',
+  'Gender: choose M (male) or F (female). The report then says he or she.',
+  'Attendance: type P (Present), S (Sick), A (Absent) or E (Excused) under the date and the period, or record it on the website. Both are saved in the same records, and parents see them.',
+  'To remove a mark, delete the letter.',
+  'Monday to Thursday have 7 periods. Friday has 5. The small minus buttons above the columns hide or show a whole term.',
+  'If a student leaves, type yes in the Left school column. Do not delete them, so their records stay.',
+  'If a student changes class, use the Students page on the website. It moves them and keeps their records.',
+  'To replace one student with a different student, delete the whole row and type the new student on a new row.',
+  'Teachers can also add a student who is not in the list, from the Teacher app. The student then shows in the class tab by itself.',
+  'Do not rename the class tabs. Do not change the Users, Attendance, Assessments, Comments, Behaviour, Signatures, Signed or Notices tabs by hand.',
+  'New parents and teachers: type them in the Add parents and Add teachers tabs. The username and first password appear by themselves in a few seconds.',
+  'To change the class, subject or child of a parent or teacher, change it in the same row. The website and the app follow in about 2 minutes. If the Result says Please fix, nothing has changed yet.',
+  'Principal and management team: use the Add management tab. They can see and change every student record. If one of them forgets the password, type yes beside the name.',
+  'Form teachers: in the Form teachers tab, choose one teacher beside each class. The name shows on the student report.',
+  'Subjects: the Subjects tab shows the subjects of each class. Yes means every student takes it. Option means only some students take it.',
+  'Events: in the Events tab, type a number in the id column, then the title and the dates. The event then shows on the school calendar of the website.',
+  'Keep this file private. Anyone who can open it can see every student.'];
+// Choose "emailTest" above and press Run once, so that Google lets this file send you an email.
+function emailTest(){ var r = ENV.rows('Settings').filter(function(x){ return x.key === 'Email for requests'; })[0]; if (!r || !r.value) throw Error('Type your email in the Settings tab first.'); ENV.mail(r.value, 'Email works: St Louis High School records', 'This is a test. From now on you will get an email when someone presses Forgot password on the school website.'); console.log('Email sent to ' + r.value); }
+var _ss, _c = {}, _locked = false;
+function formTabs_(ss){ return ss.getSheets().filter(function(s){ return isClass(normClass(s.getName())); }); }
+var SLIPS = {
+  'Add parents': { role: 'parent', cols: ['Parent full name','Child 1 full name','Child 1 class','Child 2 full name','Child 2 class','Child 3 full name','Child 3 class','Child 4 full name','Child 4 class','Username (automatic)','First password (automatic)','Result (automatic)'] },
+  'Add teachers': { role: 'teacher', cols: ['Teacher full name'].concat([1,2,3,4,5,6].reduce(function(o, i){ return o.concat(['Class ' + i, 'Subject ' + i]); }, []), ['Username (automatic)','First password (automatic)','Result (automatic)']) },
+  'Add management': { role: 'admin', cols: ['Full name','Position','New password? Type yes','Username (automatic)','First password (automatic)','Result (automatic)'] } };
+var SUBJECTS = ['English','Mathematics','Science','Social Science','Religious Education','Health & PE','Moral Education','TVET1','TVET2','Kiribati Studies','Te Kiribati','Kiribati Community Studies','Biology','Chemistry','Physics','Computer Studies','Geography','History','Accounting','Economics','Form teacher'];
+function slipTabs_(){ var ss = book_(); if (!ss.getSheetByName('Subjects')) { var b = ss.insertSheet('Subjects'); b.getRange(1, 1, SUBJECTS.length + 1, 1).setValues([['Subjects for the lists. Add or change them here.']].concat(SUBJECTS.map(function(x){ return [x]; }))); b.getRange(1, 1).setFontWeight('bold').setBackground('#0a54a0').setFontColor('#ffffff').setWrap(true); b.setFrozenRows(1); b.setColumnWidth(1, 300); }
+  Object.keys(SLIPS).forEach(function(t){ if (ss.getSheetByName(t)) return; var c = SLIPS[t].cols, n = c.length, s = ss.insertSheet(t);
+  s.getRange(1, 1, 1, n).setValues([c]).setFontWeight('bold').setBackground('#0a54a0').setFontColor('#ffffff').setWrap(true); s.getRange(1, n - 2, 1, 3).setBackground('#4a5873'); s.setFrozenRows(1); s.setColumnWidths(1, n, 150);
+  var D = function(){ return SpreadsheetApp.newDataValidation().setAllowInvalid(false); }; c.forEach(function(h, i){ if (/class$|^Class/.test(h)) s.getRange(2, i + 1, 500, 1).setDataValidation(D().requireValueInList(formTabs_(ss).map(function(x){ return normClass(x.getName()); }), true).build()); if (/^Subject/.test(h)) s.getRange(2, i + 1, 500, 1).setDataValidation(D().requireValueInRange(ss.getSheetByName('Subjects').getRange('A2:A60'), true).build()); });
+  s.setColumnWidth(n, 320);
+  s.getRange(1, 1).setNote('One row makes one account. Fill in the blue columns. The username and first password appear by themselves.');
+  s.getRange(1, 2).setNote(t === 'Add management' ? 'These people are administrators. They can see and change every student record.' : t === 'Add teachers' ? 'Choose the class, then the subject beside it. Use the next pair for another class.' : 'Use the same spelling as in the class tab.'); }); }
+function book_(){ return _ss = _ss || SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SHEET')); }
+var _made = [];
+function nextId_(cls){ var P = PropertiesService.getScriptProperties(), k = 'LAST_' + idStart(cls), last = P.getProperty(k), id = idNext(cls, ENV.rows('StudentIds').map(function(g){ return g.id; }).concat(_made, last ? [last] : [])); _made.push(id); P.setProperty(k, id); return id; }
+function readForms_(){ var out = []; formTabs_(book_()).forEach(function(s){ var n = s.getLastRow(), c = normClass(s.getName()); if (n <= HEAD) return;
+  s.getRange(HEAD + 1, 1, n - HEAD, 5).getValues().forEach(function(r, i){ var f = String(r[1]).trim(), l = String(r[2]).trim(); if (!f && !l) return; if (!f) { f = l; l = ''; } out.push({ _r: i + HEAD + 1, _t: s.getName(), id: String(r[0]).trim(), first: f.slice(0, 40), last: l.slice(0, 40), cls: c, active: /^y/i.test(String(r[3]).trim()) ? '0' : '1', sex: sexOf(r[4]) }); }); });
+  return out; }
+function students_(){
+  var rows = readForms_(), reg = ENV.rows('StudentIds'), by = {}; reg.forEach(function(g){ by[g.id] = g; });
+  var seen = {}, stale = rows.some(function(r){ var g = by[r.id], bad = !g || seen[r.id] || g.first !== r.first || g.last !== r.last || g.cls !== r.cls; seen[r.id] = 1; return bad; });
+  if (!stale) return rows;
+  var fix = function(){ rows = readForms_(); delete _c.StudentIds; reg = ENV.rows('StudentIds'); matchIds(rows, reg, nextId_); var b = {}, add = []; reg.forEach(function(g){ b[g.id] = g; });
+    rows.forEach(function(r){ if (r._new) book_().getSheetByName(r._t).getRange(r._r, 1).setValue(r.id); var g = b[r.id]; if (!g) add.push(r); else if (g.first !== r.first || g.last !== r.last || g.cls !== r.cls) ENV.set('StudentIds', { _r: g._r, id: r.id, first: r.first, last: r.last, cls: r.cls }); });
+    if (add.length) ENV.add('StudentIds', add); var again = {}; rows.forEach(function(r){ if (r._new) again[r.cls] = 1; }); delete _c.Attendance; if (ENV.rows('Attendance').length) Object.keys(again).forEach(repaint_); };
+  if (_locked) fix(); else { var l = LockService.getScriptLock(); if (!l.tryLock(20000)) throw Error('busy'); try { _locked = true; fix(); SpreadsheetApp.flush(); } finally { _locked = false; l.releaseLock(); } }
+  return rows; }
+// Opening the Sheet is slow, so what was read is remembered for a short time (seconds below). Every save from the website forgets it at once, and saving reads the Sheet itself.
+// Each table has a version. A save gives it a new version, so something read before the save can never be used after it.
+var KEEP = { Students: 300, Users: 120, Attendance: 60, Assessments: 600, Comments: 600, Signed: 600, Signatures: 600, Behaviour: 600, Homework: 600, Notices: 600, AbsenceNotes: 600, Events: 60, Forgot: 300, Settings: 60 };
+var _v = null, _dirty = {}, _fresh = false;
+function ver_(t){ var K = CacheService.getScriptCache(); if (!_v) { _v = {}; var g = K.getAll(Object.keys(KEEP).map(function(k){ return 'v_' + k; })); Object.keys(KEEP).forEach(function(k){ _v[k] = g['v_' + k] || ''; }); } if (!_v[t]) { _v[t] = Utilities.getUuid().slice(0, 8); K.put('v_' + t, _v[t], 21600); } return _v[t]; }
+function bump_(){ Object.keys(_dirty).forEach(function(t){ _v = _v || {}; _v[t] = Utilities.getUuid().slice(0, 8); CacheService.getScriptCache().put('v_' + t, _v[t], 21600); }); if (Object.keys(_dirty).length) _v = null; _dirty = {}; }
+function recall_(t){ var k = 'd_' + t + '_' + ver_(t) + '_', K = CacheService.getScriptCache(), a = K.get(k + 0); if (!a) return null; var n = +a.slice(0, 2), l = [a.slice(2)], keys = []; for (var i = 1; i < n; i++) keys.push(k + i); if (keys.length) { var g = K.getAll(keys); for (i = 0; i < keys.length; i++) { if (g[keys[i]] == null) return null; l.push(g[keys[i]]); } } try { return JSON.parse(l.join('')); } catch (e) { return null; } }
+function keep_(t, rows){ var j = JSON.stringify(rows), z = 30000, n = Math.ceil(j.length / z) || 1, k = 'd_' + t + '_' + ver_(t) + '_', o = {}; if (n > 30) return; for (var i = 0; i < n; i++) o[k + i] = (i ? '' : ('0' + n).slice(-2)) + j.substr(i * z, z); try { CacheService.getScriptCache().putAll(o, KEEP[t]); } catch (e) { console.error('not remembered: ' + e); } }
+function wrote_(t){ if (!KEEP[t]) return; _dirty[t] = 1; if (!_locked) { SpreadsheetApp.flush(); bump_(); } }
+function small_(k, s, f){ var K = CacheService.getScriptCache(), v = K.get(k); if (v) return JSON.parse(v); v = f(); K.put(k, JSON.stringify(v), s); return v; }
+// the names from the 16 class tabs
+function quick_(){ if (_locked && _fresh) return students_(); if (!_fresh) { var v = recall_('Students'); if (v) return v.map(function(r){ return { id: r[0], first: r[1], last: r[2], cls: r[3], active: r[4], sex: r[5] }; }); }
+  ver_('Students'); var rows = students_(); if (!_locked) keep_('Students', rows.map(function(r){ return [r.id, r.first, r.last, r.cls, r.active, r.sex]; })); return rows; }
+function forget_(){ wrote_('Students'); }
+function putStudents_(list){ var ss = book_(), g = {}; list.forEach(function(o){ (g[o.cls] = g[o.cls] || []).push(o); });
+  Object.keys(g).forEach(function(c){ var s = formTabs_(ss).filter(function(x){ return normClass(x.getName()) === c; })[0]; if (!s) throw Error('no class tab ' + c); var n = Math.max(s.getLastRow(), HEAD) + 1; if (n + g[c].length > s.getMaxRows()) s.insertRowsAfter(s.getMaxRows(), g[c].length + 50);
+    s.getRange(n, 1, g[c].length, 5).setValues(g[c].map(function(o){ return [cell_(o.id), cell_(o.first), cell_(o.last), o.active === '0' ? 'yes' : '', o.sex || '']; })); }); }
+function sheet_(t){ var s = book_().getSheetByName(t); if (!s && TABLES[t]) { s = book_().insertSheet(t); s.getRange(1, 1, 1, TABLES[t].length).setValues([TABLES[t]]).setFontWeight('bold'); s.setFrozenRows(1); s.hideSheet(); } return s; }
+// Copies the whole Sheet once a week, the first time a teacher or the administrator opens the website that week.
+function backup_(now){
+  var P = PropertiesService.getScriptProperties(), last = P.getProperty('BACKUP') || '';
+  if (!now && last && Date.now() - Date.parse(last) < 7 * 864e5) return last;
+  var l = LockService.getScriptLock(); if (!l.tryLock(now ? 20000 : 10)) { if (!now) return last; throw Error('busy'); }
+  try { var again = P.getProperty('BACKUP') || ''; if (!now && again !== last) return again;
+    var t = new Date(), name = 'School records BACKUP ' + new Date(t.getTime() + 12 * 36e5).toISOString().slice(0, 16).replace('T', ' ').replace(':', '.');
+    SpreadsheetApp.flush(); book_().copy(name); P.setProperty('BACKUP', t.toISOString()); return t.toISOString();
+  } catch (e) { if (now) throw e; console.error('Weekly backup failed: ' + e); return last; } finally { l.releaseLock(); } }
+function hex_(b){ return b.map(function(x){ return ('0' + (x & 255).toString(16)).slice(-2); }).join(''); }
+function cell_(v){ return "'" + String(v == null ? '' : v); }
+var _pep;
+var ENV = {
+  rows: function(t){ if (_c[t]) return _c[t]; if (t === 'Students') return _c[t] = quick_(); if (!KEEP[t] || _locked) return _c[t] = ENV.read(t); var h = TABLES[t], v = recall_(t); if (v) return _c[t] = v.map(function(r){ var o = { _r: r[0] }; h.forEach(function(k, j){ o[k] = r[j + 1]; }); return o; });
+    ver_(t); var l = ENV.read(t); keep_(t, l.map(function(o){ return [o._r].concat(h.map(function(k){ return o[k]; })); })); return _c[t] = l; },
+  // the next reading of names comes from the Sheet itself
+  fresh: function(){ _fresh = true; delete _c.Students; },
+  read: function(t){ var s = book_().getSheetByName(t); if (!s) return []; var n = s.getLastRow(), h = TABLES[t]; if (n < 2) return [];
+    return s.getRange(2, 1, n - 1, h.length).getValues().map(function(r, i){ var o = { _r: i + 2 }; h.forEach(function(k, j){ o[k] = String(r[j]); }); return o; }).filter(function(o){ return o[h[0]] !== ''; }); },
+  backup: function(now){ return backup_(now); },
+  lastBackup: function(){ return PropertiesService.getScriptProperties().getProperty('BACKUP') || ''; },
+  calendar: function(){ return _c._cal = _c._cal || small_('cal', 600, calendar_); },
+  paint: function(c, d, p, col){ return paint_(c, d, p, col); },
+  slipTabs: function(){ slipTabs_(); },
+  classList: function(){ return small_('classes', 600, function(){ return formTabs_(book_()).map(function(s){ return normClass(s.getName()); }); }); },
+  subjects: function(){ return small_('sjlist', 120, ENV.readSubjects); },
+  readSubjects: function(){ var s = book_().getSheetByName('Subjects'), n = s ? s.getLastRow() : 0; return n < 2 ? [] : s.getRange(2, 1, n - 1, 1).getValues().map(function(r){ return String(r[0]).trim(); }).filter(Boolean); },
+  deanRows: function(){ var s = book_().getSheetByName('Deans'), n = s ? s.getLastRow() : 0; return n < 2 ? [] : s.getRange(2, 1, n - 1, 2).getValues(); },
+  formRows: function(){ var s = book_().getSheetByName('Form teachers'), n = s ? s.getLastRow() : 0; return n < 2 ? [] : s.getRange(2, 1, n - 1, 2).getValues(); },
+  subjectRows: function(){ var s = book_().getSheetByName('Subjects'), n = s ? s.getLastRow() : 0; return n < 2 ? [] : s.getRange(1, 1, n, s.getLastColumn()).getValues(); },
+  slips: function(){ slipTabs_(); var out = []; Object.keys(SLIPS).forEach(function(t){ var s = book_().getSheetByName(t), c = SLIPS[t], n = c.cols.length, last = s.getLastRow(); if (last < 2) return;
+    s.getRange(2, 1, last - 1, n).getValues().forEach(function(v, i){ v = v.map(function(x){ return String(x).trim(); }); var r = { _t: t, _r: i + 2, role: c.role, name: v[0], kids: [], pairs: [], username: v[n - 3].toLowerCase(), password: v[n - 2], result: v[n - 1] };
+      if (c.role === 'admin') r.pos = v[1]; else if (c.role === 'parent') for (var k = 1; k < 9; k += 2) { if (v[k] || v[k + 1]) r.kids.push({ name: v[k], cls: v[k + 1] }); } else for (k = 1; k < 13; k += 2) if (v[k] || v[k + 1]) r.pairs.push({ cls: v[k], subject: v[k + 1] }); out.push(r); }); }); return out; },
+  slipSet: function(r, u, p, msg){ book_().getSheetByName(r._t).getRange(r._r, SLIPS[r._t].cols.length - 2, 1, 3).setValues([[cell_(u), cell_(p), cell_(msg)]]); },
+  // a change made in Accounts on the website is written in the row of that person too, so that the Sheet and the website match
+  // An account made in the Teacher app also gets a row in the Add parents or Add teachers tab, so the list there stays complete.
+  slipAdd: function(u, kids, pw, by){ try { var t = u.role === 'teacher', s = book_().getSheetByName(t ? 'Add teachers' : 'Add parents'); if (!s) return; var row = [u.name]; for (var i = 0; i < (t ? 6 : 4); i++) row.push(kids[i] ? kids[i][0] : '', kids[i] ? kids[i][1] : ''); row.push(u.username, pw, 'Ready. Give these to the ' + (t ? 'teacher' : 'parent') + '. Made in the Teacher app by ' + by + '.'); s.appendRow(row); } catch (e) { console.error(e); } },
+  slipPut: function(u){ try { var t = u.role === 'teacher' ? 'Add teachers' : u.role === 'parent' ? 'Add parents' : '', s = t && book_().getSheetByName(t), row = s && ENV.slips().filter(function(r){ return r._t === t && r.username === u.username; })[0]; if (!row) return; var max = t === 'Add teachers' ? 6 : 4, l = String(u.links || '').split(';').filter(Boolean); if (l.length > max) return;
+      var by = {}; if (max === 4) ENV.rows('Students').forEach(function(x){ by[x.id] = x; }); var v = [u.name]; for (var i = 0; i < max; i++) { var x = l[i] || '', k = x.indexOf(':'), c = by[x]; v.push.apply(v, max === 6 ? [x.slice(0, Math.max(k, 0)), x.slice(k + 1)] : c ? [(c.first + ' ' + c.last).trim(), c.cls] : ['', '']); }
+      var box = s.getRange(row._r, 1, 1, v.length), d = box.getDataValidations(); box.clearDataValidations(); box.setValues([v.map(cell_)]);
+      if (max === 6) { var m = subjMap(ENV.subjectRows()).by; for (i = 1; i < 13; i += 2) if (m[v[i]]) d[0][i + 1] = SpreadsheetApp.newDataValidation().setAllowInvalid(false).requireValueInList(m[v[i]].filter(function(z){ return low(z) !== 'form teacher'; }).concat('Form teacher'), true).build(); }
+      box.setDataValidations(d); } catch (e) { console.error(e); } },
+  slipDone: function(u, msg){ Object.keys(SLIPS).forEach(function(t){ if (!book_().getSheetByName(t)) return; ENV.slips().filter(function(r){ return r._t === t && r.username === u; }).forEach(function(r){ ENV.slipSet(r, u, '', msg); }); }); },
+  nextId: function(c){ return nextId_(c); },
+  prop: function(k, v){ var P = PropertiesService.getScriptProperties(); if (v === undefined) return P.getProperty(k); P.setProperty(k, v); return v; },
+  mail: function(to, subject, text){ MailApp.sendEmail({ to: to, subject: subject, body: text, name: 'St Louis High School records' }); },
+  add: function(t, list){ if (t === 'Students') { forget_(); putStudents_(list); ENV.add('StudentIds', list); delete _c[t]; return; } var s = sheet_(t), h = TABLES[t], n = s.getLastRow() + 1; if (n + list.length > s.getMaxRows()) s.insertRowsAfter(s.getMaxRows(), list.length + 200);
+    s.getRange(n, 1, list.length, h.length).setValues(list.map(function(o){ return h.map(function(k){ return cell_(o[k]); }); })); delete _c[t]; wrote_(t); },
+  set: function(t, o){ if (t === 'Students') { forget_(); var tab = book_().getSheetByName(o._t), g = ENV.rows('StudentIds').filter(function(x){ return x.id === o.id; })[0];
+      if (normClass(o._t) === o.cls) tab.getRange(o._r, 1, 1, 5).setValues([[cell_(o.id), cell_(o.first), cell_(o.last), o.active === '0' ? 'yes' : '', o.sex || '']]); else { tab.deleteRow(o._r); putStudents_([o]); SpreadsheetApp.flush(); repaint_(o.cls); }
+      if (g) ENV.set('StudentIds', { _r: g._r, id: o.id, first: o.first, last: o.last, cls: o.cls }); delete _c[t]; return; }
+    var h = TABLES[t]; sheet_(t).getRange(o._r, 1, 1, h.length).setValues([h.map(function(k){ return cell_(o[k]); })]); delete _c[t]; wrote_(t); },
+  del: function(t, o){ sheet_(t).deleteRow(o._r); delete _c[t]; wrote_(t); },
+  hmac: function(s){ _pep = _pep || PropertiesService.getScriptProperties().getProperty('PEPPER'); return hex_(Utilities.computeHmacSha256Signature(s, _pep, Utilities.Charset.UTF_8)); },
+  uuid: function(){ return Utilities.getUuid(); },
+  now: function(){ return new Date().toISOString(); },
+  cacheGet: function(k){ return CacheService.getScriptCache().get(k); },
+  cacheSet: function(k, v, s){ CacheService.getScriptCache().put(k, v, s); },
+  cacheDel: function(k){ CacheService.getScriptCache().remove(k); },
+  lock: function(f){ var l = LockService.getScriptLock(); if (!l.tryLock(20000)) { var e = new Error('The server is busy. Please try again.'); e.user = true; throw e; } try { _locked = true; _c = {}; return f(); } finally { try { SpreadsheetApp.flush(); bump_(); } finally { _locked = false; l.releaseLock(); } } },
+  oops: function(e){ console.error(e && e.stack || e); }
+};
+function doGet(){ return ContentService.createTextOutput('School records server is running.'); }
+function doPost(e){ var q; try { q = JSON.parse(e.postData.contents); } catch (x) { q = {}; } return ContentService.createTextOutput(JSON.stringify(makeApi(ENV)(q))).setMimeType(ContentService.MimeType.JSON); }
+
+// Shared logic: runs in Google Apps Script (live), Node (tests) and the sample page.
+// E = environment: rows/add/set/del (tables), hmac, uuid, cache, lock, now.
+var TABLES = {
+  Users: ['username','name','role','salt','hash','must','active','links','ver','teach'],
+  Students: ['id','first','last','cls','active','sex'],
+  Signed: ['cls','term','by','name','at'],
+  Signatures: ['username','img','at'],
+  StudentIds: ['id','first','last','cls'],
+  Attendance: ['date','cls','marks','by','at'],
+  Assessments: ['id','cls','subject','term','type','title','max','date','marks','by','at'],
+  Comments: ['sid','subject','term','text','by','at'],
+  Notices: ['id','title','text','until','who','by','at'],
+  Behaviour: ['id','sid','cls','date','kind','type','note','show','by','at','act','talk','talkby','reply','dmact','dmnote','closed','dmby','dmat','detdate','detdone','period'],
+  Seen: ['username','at'],
+  PushKeys: ['h','username','ver','at'],
+  Messages: ['id','from','to','text','at','read'],
+  Homework: ['id','cls','subject','title','text','due','by','at'],
+  AbsenceNotes: ['id','sid','from','to','reason','by','at','ok','okby','okat'],
+  Events: ['id','title','from','to'],
+  Forgot: ['username','at'],
+  Settings: ['key','value'],
+  Log: ['at','user','action','detail']
+};
+// Used until the 'Term dates' tab exists. Year levels, first day, last day.
+var CAL = [['Term 1','10, 11, 12, 13','2027-01-25','2027-04-23'],['Holiday after Term 1','10, 11, 12, 13','2027-04-26','2027-04-30'],['Term 2','10, 11, 12, 13','2027-05-03','2027-08-06'],['Holiday after Term 2','10, 11, 12, 13','2027-08-09','2027-08-20'],['Term 3','13','2027-08-23','2027-10-22'],['Term 3','11, 12','2027-08-23','2027-11-05'],['Term 3','10','2027-08-23','2027-11-12']];
+var CODES = ['P','S','A','E'];
+var TYPES = ['AFL 1','AFL 2','AFL 3','Test','Assignment','Exam'];
+var BEHAVE = { Good: ['Worked hard','Helped others','Good manners','Good leader','Improved','Good sport','Other'], Concern: ['Late to class','Disturbed the class','No homework','No uniform','Used a phone','Rude to others','Fighting','Left class without asking','Did not listen to the teacher','Bullying','Damaged school property','Other'] };
+var DMACTS = ['Talked with the student','Gave a warning','Detention','Gave extra work','Called the parent','Parent came to school','Sent to the Principal','Suspended','Other'];
+var ACTS = ['Talked with the student','Gave a warning','Gave extra work','Detention','Sent to the Discipline Master','Asked the parent to come to school'];
+var GRADES = [['A+',86],['A',78],['B+',71],['B',64],['C+',57],['C',50],['D',40],['E',0]];
+var FORM = 'Form teacher'; // given like a subject, but it has no marks. It lets a teacher write the summary comment for one class.
+
+function fail(m){ var e = new Error(m); e.user = true; throw e; }
+function str(v, max, name){ v = String(v == null ? '' : v).trim(); if (!v) fail('Enter ' + name + '.'); if (v.length > max) fail('That ' + name + ' is too long.'); return v; }
+function isDate(d){ return /^\d{4}-\d\d-\d\d$/.test(d) && !isNaN(Date.parse(d)) && new Date(d).toISOString().slice(0,10) === d; }
+function parse(s){ try { return JSON.parse(s) || {}; } catch (e) { return {}; } }
+function normClass(c){ return String(c || '').toUpperCase().replace(/[;:]/g,' ').replace(/\s+/g,' ').trim().slice(0,24).replace(/^([A-Z]{2,})(\d)/,'$1 $2').replace(/(\d) ([A-Z])$/,'$1$2').replace(/\b([A-Z])([A-Z]+)\b/g, function(m,a,b){ return a + b.toLowerCase(); }); }
+function periodsOn(date){ var d = new Date(date + 'T00:00:00Z').getUTCDay(); return d === 0 || d === 6 ? 0 : d === 5 ? 5 : 7; }
+function termOf(cal, cls, date){ var y = (/^Year (\d+)/.exec(cls) || [])[1]; return cal.filter(function(t){ return /^Term/.test(t[0]) && date >= t[2] && date <= t[3] && String(t[1]).split(/\D+/).indexOf(y) >= 0; })[0] || null; }
+function putMark(s, p, c){ s = String(s || '').slice(0, 7); while (s.length < 7) s += '-'; return s.slice(0, p - 1) + (c || '-') + s.slice(p); }
+function mergeDay(a, b){ if (!a) return b; var o = ''; for (var i = 0; i < 7; i++) o += b[i] && b[i] !== '-' ? b[i] : a[i] || '-'; return o; }
+// Year 10 Marcellin gives SLHS10M, so IDs are SLHS10M001, SLHS10M002. A number is never used twice.
+function idStart(c){ var m = /^(?:Form|Year) (\d+) ?([A-Za-z]?)/.exec(c); return 'SLHS' + (m ? m[1] + m[2].toUpperCase() : ''); }
+function idNext(c, ids){ var s = idStart(c), max = 0; ids.forEach(function(i){ var n = String(i).slice(s.length); if (String(i).indexOf(s) === 0 && /^\d{3,}$/.test(n)) max = Math.max(max, +n); }); return s + ('00' + (max + 1)).slice(max + 1 > 999 ? -4 : -3); }
+function isClass(c){ return /^(Form|Year) \d/.test(c); }
+function dist(a, b){ var p = [], i, j; for (j = 0; j <= b.length; j++) p[j] = j; for (i = 1; i <= a.length; i++) { var q = [i]; for (j = 1; j <= b.length; j++) q[j] = Math.min(p[j] + 1, q[j-1] + 1, p[j-1] + (a[i-1] === b[j-1] ? 0 : 1)); p = q; } return p[b.length]; }
+// Keeps each student's ID with the right name when the form tabs are edited, sorted or pasted over.
+// rows come from the form tabs; reg is what each ID was last known as. Returns true if anything changed.
+function matchIds(rows, reg, nextId){
+  var low = function(v){ return String(v || '').trim().toLowerCase().replace(/\s+/g,' '); }, by = {}, used = {}, changed = false, left = [];
+  var near = function(a, b){ return a === b || (a && b && dist(a, b) <= 2 && dist(a, b) * 2 < Math.max(a.length, b.length)); };
+  reg.forEach(function(g){ by[g.id] = g; });
+  var same = function(r, g){ return low(r.first) === low(g.first) && low(r.last) === low(g.last); };
+  rows.forEach(function(r){ var g = by[r.id]; if (r.id && g && !used[r.id] && same(r, g)) used[r.id] = 1; else left.push(r); });
+  // a name that moved away from its own ID (for example after sorting) gets its ID back
+  left = left.filter(function(r){ var g = reg.filter(function(x){ return !used[x.id] && x.cls === r.cls && same(r, x); })[0]; if (!g) return true; used[g.id] = 1; if (r.id !== g.id) { r.id = g.id; r._new = true; changed = true; } return false; });
+  left.forEach(function(r){ var g = by[r.id];
+    if (g && !used[r.id] && near(low(r.first), low(g.first)) && (near(low(r.last), low(g.last)) || !low(g.last))) { used[r.id] = 1; return; } // spelling fix
+    r.id = nextId(r.cls); r._new = true; changed = true; used[r.id] = 1; });
+  return changed;
+}
+function gradeOf(p){ for (var i = 0; i < GRADES.length; i++) if (p >= GRADES[i][1]) return GRADES[i][0]; return 'E'; }
+
+function parseDuties(list){ return (list || []).map(function(d){ var c = normClass(d.cls), s = String(d.subject || '').replace(/[;:]/g,' ').trim().slice(0,40); if (!c || !s) fail('Give each teacher a class and a subject.'); return c + ':' + s; }); }
+function sexOf(v){ v = String(v || '').trim(); return /^(m|boy)/i.test(v) ? 'M' : /^(f|girl)/i.test(v) ? 'F' : ''; }
+function low(v){ return String(v || '').trim().toLowerCase().replace(/\s+/g, ' '); }
+// Subjects tab: one column for each class. 'Yes' means every student takes it, 'Option' means only some do. A class with nothing filled in gets every subject.
+function subjMap(rows){ var o = { by: {}, opt: {} }, h = rows[0] || []; for (var j = 1; j < h.length; j++) { var c = normClass(h[j]); if (!isClass(c)) continue; rows.slice(1).forEach(function(r){ var s = String(r[0] || '').trim(), v = String(r[j] || '').trim(); if (!s || !/^(y|o)/i.test(v)) return; (o.by[c] = o.by[c] || []).push(s); if (/^o/i.test(v)) (o.opt[c] = o.opt[c] || []).push(s); }); } return o; }
+function slipLinks(r, studs, cls, by){ var l; if (!r.name) fail('Type the full name.'); str(r.name, 60, 'name');
+  if (r.role === 'parent') { if (!r.kids.length) fail('Type at least one child.');
+    l = r.kids.map(function(k){ if (!k.name) fail('Type the name of the child in ' + k.cls + '.'); var c = normClass(k.cls), m = studs.filter(function(s){ return low(s.first + ' ' + s.last) === low(k.name) && (!c || s.cls === c); });
+      if (!m.length) fail('No student called ' + k.name + (c ? ' in ' + c : '') + '. Check the spelling and the class.'); if (m.length > 1) fail('More than one student is called ' + k.name + (c ? ' in ' + c : '. Type the class too') + '. ' + (c ? 'Add this parent on the website.' : '')); return m[0].id; });
+    return l.filter(function(x, i){ return l.indexOf(x) === i; }); }
+  if (r.role === 'admin') { var pos = String(r.pos || '').replace(/[;:]/g, ' ').trim().slice(0, 60); if (!pos) fail('Type the position.'); return [pos]; }
+  if (!r.pairs.length) fail('Choose a class and a subject.');
+  l = parseDuties(r.pairs.map(function(p){ var k = normClass(p.cls); if (!k) fail('Choose the class for ' + p.subject + '.'); if (cls.indexOf(k) < 0) fail('There is no class called ' + p.cls + '. Choose it from the list.'); if (!p.subject) fail('Choose the subject for ' + k + '.'); var m = by && by[k]; if (m && low(p.subject) !== 'form teacher') { var f = m.filter(function(x){ return low(x) === low(p.subject); })[0]; if (!f) fail(p.subject + ' is not a subject for ' + k + '. Choose another subject.'); return { cls: k, subject: f }; } return { cls: k, subject: p.subject.charAt(0).toUpperCase() + p.subject.slice(1) }; }));
+  return l.filter(function(x, i){ return l.indexOf(x) === i; }); }
+// First password: first letter and surname, then random numbers, so that knowing a name is not enough. 4 numbers for parents and teachers, 6 for administrators.
+function easyPw(name, digit, many){ var w = low(name).normalize('NFD').replace(/[^a-z0-9 ]/g, '').split(' ').filter(Boolean), p = (w.length > 1 ? w[0][0] + w[w.length - 1] : w[0] || 'slhs').slice(0, 20), n = 0; while (n < (many || 4)) { p += digit(); n++; } return p; }
+function slipName(name, taken){ var w = low(name).normalize('NFD').replace(/[^a-z0-9 ]/g, '').split(' ').filter(Boolean), base = (w[0] || 'user').slice(0, 24), u = base, i = 2; if (u.length < 3) u = base = base + '.slhs'; while (taken[u]) u = base + (i++); taken[u] = 1; return u; }
+
+function makeApi(E){
+  function find(t, f){ return E.rows(t).filter(f); }
+  function hashPw(p, salt){ var h = salt + ':' + p; for (var i = 0; i < 200; i++) h = E.hmac(h + salt); return h; }
+  function same(a, b){ if (a.length !== b.length) return false; var d = 0; for (var i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; }
+  // r: the person choosing the password. Administrators can see every student, so they need a longer one.
+  function checkPw(p, r){ p = String(p || ''); var l = p.toLowerCase(), min = !r ? 5 : r.role === 'admin' ? 8 : 4; if (p.length < min) fail('Use a password with at least ' + min + ' characters.'); if (p.length > 100) fail('That password is too long.');
+    // The school decided that parents and teachers may use their name. Only the username alone, and the first things anyone would try, are refused.
+    if (r && r.role !== 'admin' && l === r.username) fail('Your username alone is not a password. Add a number or another word, for example ' + r.username + ' and your lucky number.');
+    if (r && ((r.role === 'admin' ? /^(password|passw0rd|qwerty|asdf|stlouis|slhs|kiribati|tarawa|abc123|iloveyou)/i : /^(password|qwerty)$/i).test(p) || /^(.)\1+$/.test(p) || '01234567890'.indexOf(p) >= 0 || '09876543210'.indexOf(p) >= 0)) fail('That password is too easy to guess. Choose another.');
+    if (r && r.role === 'admin') { var w = low(r.name).split(' ').concat(r.username).filter(function(x){ return x.length >= 4; }); if (w.some(function(x){ return l.indexOf(x) >= 0; })) fail('Do not use your name in the password. It is too easy to guess.'); }
+    return p; }
+  function tempPw(name, role){ var h = E.hmac('t' + E.uuid() + E.uuid()), i = 0; return easyPw(name, function(){ return parseInt(h.substr(4 * i++, 4), 16) % 10; }, role === 'admin' ? 6 : 4); }
+  function user(u){ u = String(u || '').trim().toLowerCase(); return find('Users', function(r){ return r.username === u; })[0]; }
+  function setPw(r, p, must){ r.salt = E.uuid(); r.hash = hashPw(p, r.salt); r.must = must ? '1' : ''; r.ver = String((+r.ver || 0) + 1); }
+  function log(me, a, d){ E.add('Log', [{ at: E.now(), user: me ? me.username : '', action: a, detail: d || '' }]); }
+  function session(r){ var t = E.uuid().replace(/-/g,'') + E.uuid().replace(/-/g,''); E.cacheSet('s' + E.hmac('s' + t), r.username + '|' + r.ver, r.role === 'parent' ? 3600 : 21600); return t; }
+  function pub(r){ var o = { username: r.username, name: r.name, role: r.role, must: r.must === '1' }; if (r.role === 'admin') o.pos = r.links; return o; }
+  // The first administrator is the only one who can change the accounts of the management team. Nobody can change the first one here.
+  function owner(){ return (find('Users', function(u){ return u.role === 'admin'; })[0] || {}).username; }
+  function target(q, me){ var r = user(q.username); if (!r || r.username === owner()) fail('That account was not found.'); if (r.role === 'admin' && me.username !== owner()) fail('Only the main administrator can change this account.'); return r; }
+  // A new password for an administrator can be made only inside the private Sheet.
+  function renew(n){ var r = user(n); if (!r || r.role !== 'admin' || !E.slips) return; var s = E.slips().filter(function(x){ return x.role === 'admin' && x.username === n && x.password && /^Ready\. New password/.test(x.result); })[0]; if (!s) return;
+    E.lock(function(){ var u = user(n); setPw(u, checkPw(s.password), true); E.set('Users', u); E.slipSet(s, n, s.password, 'Ready. Account made. ' + give('admin')); unlock(n); answered(n); log(null, 'adminPasswordFromSheet', n); }); }
+  function unlock(n){ E.cacheDel('f' + E.hmac('f' + n)); E.cacheDel('g' + E.hmac('g' + n)); }
+  // A security email to the administrator. At most 6 in one hour.
+  function alert_(r, subject, text){ try { var to = (find('Settings', function(x){ return x.key === 'Email for requests'; })[0] || {}).value; if (!to || !E.mail) return; var k = 'al' + E.now().slice(0, 13), c = +E.cacheGet(k) || 0; if (c >= 6) return; E.cacheSet(k, String(c + 1), 3600); E.mail(to, subject, text + '\n\nSt Louis High School records\nhttps://teetamaribo7-cpu.github.io/parents/'); } catch (e) { if (E.oops) E.oops(e); } }
+  // Administrators can see every student. When one signs in on a phone or computer not seen before, the main administrator gets an email.
+  function device(r, q){ if (r.role !== 'admin' || !E.prop) return; try { var d = String(q.device || '').slice(0, 64), h = E.hmac('d' + r.username + d).slice(0, 24), k = 'DEV_' + r.username, l = (E.prop(k) || '').split(' ').filter(Boolean); if (d && l.indexOf(h) >= 0) return; if (d) E.prop(k, l.concat(h).slice(-12).join(' '));
+      alert_(r, 'New sign in: ' + r.name, r.name + ' (username ' + r.username + ') signed in to an administrator account on a phone or computer that was not used before.\n\nTime in Kiribati: ' + new Date(Date.parse(E.now()) + 432e5).toISOString().slice(0, 16).replace('T', ' ') + '\n\nIf this was you or the right person, you do not need to do anything.\nIf not, open the private Google Sheet, go to the Add management tab and type yes beside the name, then sign in once with the new password. That stops the old password and signs out everyone else who is using the account.'); } catch (e) { if (E.oops) E.oops(e); } }
+  // Emails the administrator. A request is already saved, so a problem with email never stops it. At most 10 emails in one hour.
+  function tell(r){ try { var to = (find('Settings', function(x){ return x.key === 'Email for requests'; })[0] || {}).value; if (!to || !E.mail) return; var k = 'ml' + E.now().slice(0, 13), c = +E.cacheGet(k) || 0; if (c >= 10) return; E.cacheSet(k, String(c + 1), 3600);
+      var what = r.role === 'admin' ? r.links || 'Main administrator' : r.role === 'teacher' ? 'Teacher' : 'Parent or guardian', main = r.role === 'admin';
+      E.mail(to, 'Forgot password: ' + r.name, r.name + ' forgot their password for St Louis High School records.\n\nUsername: ' + r.username + '\nAccount: ' + what + '\n\n' + (main && r.username === owner() ? 'This is your own main account. If it was you, open your private Google Sheet, go to the Add management tab, and type yes beside your name in column C.' : 'To give a new password:\n1. Check that it was really this person who asked. Anyone can type a username.\n2. Sign in at https://teetamaribo7-cpu.github.io/parents/\n3. Open Accounts and press New password beside the name.') + '\n\nIf nobody asked you for this, press Remove in Accounts. The old password has not been changed.' + (c === 9 ? '\n\nMany people are asking now. There will be no more emails this hour, but every request is in Accounts.' : '')); } catch (e) { if (E.oops) E.oops(e); } }
+  function asked(){ var us = {}; E.rows('Users').forEach(function(u){ us[u.username] = 1; }); return E.rows('Forgot').filter(function(x){ return us[x.username]; }); }
+  function answered(n){ find('Forgot', function(x){ return x.username === n; }).forEach(function(o){ E.del('Forgot', o); }); }
+  function give(role){ return 'Give these to the ' + (role === 'admin' ? 'person' : role) + '.'; }
+  function links(r){ return String(r.links || '').split(';').map(function(x){ return x.trim(); }).filter(Boolean); }
+  // Form teachers tab: one name for each class. When a class has a name there, only that person is its form teacher. The name can be a teacher's full name or username.
+  function forms(){ var v = E.cacheGet('forms'); if (v) return JSON.parse(v); var o = {}, t = find('Users', function(u){ return (u.role === 'teacher' || u.role === 'admin') && u.active !== '0'; });
+    (E.formRows ? E.formRows() : []).forEach(function(r){ var c = normClass(r[0]), n = String(r[1] || '').trim().slice(0, 60); if (!isClass(c) || !n) return; var m = t.filter(function(u){ return u.username === low(n); }); if (!m.length) m = t.filter(function(u){ return low(u.name) === low(n); }); o[c] = m.length === 1 ? { name: m[0].name, user: m[0].username } : { name: n, user: '' }; });
+    E.cacheSet('forms', JSON.stringify(o), 120); return o; }
+  // A subject that is not in the Subjects tab for that class does not count, so nobody gives marks in a subject the class does not have.
+  function taught(d){ var m = smap().by[d.cls]; return !m || low(d.subject) === low(FORM) || m.indexOf(d.subject) >= 0; }
+  function subjFor(l){ l.forEach(function(x){ var i = x.indexOf(':'), d = { cls: x.slice(0, i), subject: x.slice(i + 1) }; if (!taught(d)) fail(d.subject + ' is not a subject for ' + d.cls + '. Choose another subject.'); }); return l; }
+  function duties(r){ var f = forms(), l = given(r).filter(function(d){ return taught(d) && (low(d.subject) !== low(FORM) || !f[d.cls]); }); if (r.role === 'teacher' || r.role === 'admin') Object.keys(f).forEach(function(c){ if (f[c].user === r.username) l.push({ cls: c, subject: FORM }); }); return l; }
+  // An administrator who also teaches keeps the classes and subjects in the teach column; the links column holds the position.
+  function given(r){ return (r.role === 'admin' ? String(r.teach || '').split(';').map(function(x){ return x.trim(); }).filter(Boolean) : links(r)).map(function(x){ var i = x.indexOf(':'); return { cls: x.slice(0, i), subject: x.slice(i + 1) }; }); }
+  function setting(k){ var r = find('Settings', function(x){ return x.key === k; })[0]; return r; }
+  function canClass(me, c){ if (me.role === 'admin') return; if (!duties(me).some(function(d){ return d.cls === c; })) fail('You do not teach that class.'); }
+  function canSubject(me, c, s){ if (me.role === 'admin') return; if (!duties(me).some(function(d){ return d.cls === c && d.subject === s; })) fail('You do not teach that subject in that class.'); }
+  function cal(){ return E.calendar ? E.calendar() : CAL; }
+  // Public holidays: rows in the Events tab whose title starts with "Public holiday". There is no school on those days.
+  function holidays(){ var o = {}; E.rows('Events').forEach(function(x){ if (!/^public holiday/i.test(String(x.title || '').trim()) || !isDate(x.from)) return; var to = isDate(x.to) && x.to >= x.from ? x.to : x.from, n = 0; for (var d = Date.parse(x.from); d <= Date.parse(to) && n < 31; d += 864e5, n++) o[new Date(d).toISOString().slice(0, 10)] = String(x.title).replace(/^public holiday:?\s*/i, '') || 'Public holiday'; }); return o; }
+  function day(c, date){ if (!isDate(date)) fail('Choose a date.'); var n = periodsOn(date); if (!n) fail('There is no school on Saturday and Sunday. Choose another day.'); var hd = holidays()[date]; if (hd) fail('That day is a public holiday (' + hd + '). There is no school. Choose another day.'); var t = termOf(cal(), c, date); if (!t) fail('That day is not in a school term for ' + c + '. Choose another day.'); return { periods: n, term: date.slice(0, 4) + ' ' + t[0] }; }
+  function period(p, d){ p = +p; if (!(p >= 1 && p <= d.periods && p % 1 === 0)) fail('Choose a period from 1 to ' + d.periods + '.'); return p; }
+  function realClass(c, who){ if (!isClass(c)) fail('Write the class' + who + ' like this: Year 10 Aquinas.'); if (E.classList && E.classList().indexOf(c) < 0) fail('There is no class called ' + c + '. Check the spelling.'); }
+  function roll(c){ return find('Students', function(r){ return r.cls === c && r.active !== '0'; }).map(function(r){ return { id: r.id, first: r.first, last: r.last, sex: r.sex || '' }; }).sort(function(a, b){ return (a.last + a.first).localeCompare(b.last + b.first); }); }
+  function parseKids(list){ var all = E.rows('Students'); if (!list || !list.length) fail('Choose at least one child for this parent.'); return list.map(function(id){ if (!all.some(function(s){ return s.id === id; })) fail('That student was not found.'); return id; }); }
+
+  function kiToday(){ return new Date(Date.parse(E.now()) + 432e5).toISOString().slice(0, 10); } // Kiribati date
+  function plus(d, n){ return new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10); }
+  function myClasses(me){ if (me.role !== 'admin') { var o = {}; duties(me).forEach(function(d){ o[d.cls] = 1; }); return Object.keys(o).sort(); } if (E.classList) return E.classList().slice().sort(); var k = {}; E.rows('Students').forEach(function(s){ k[s.cls] = 1; }); return Object.keys(k).sort(); }
+  function cid(v){ if (!/^[a-z0-9]{12,24}$/.test(String(v))) fail('That record could not be read. Please enter it again.'); return String(v); }
+  function termSpan(c, term){ var m = /^(\d{4}) (Term [123])$/.exec(term || ''); if (!m) fail('Choose a term.'); var y = (/^Year (\d+)/.exec(c) || [])[1], t = cal().filter(function(x){ return x[0] === m[2] && x[2].slice(0, 4) === m[1] && String(x[1]).split(/\D+/).indexOf(y) >= 0; })[0]; return t ? [t[2], t[3]] : null; }
+  function notesOn(date){ var o = {}; find('AbsenceNotes', function(n){ return n.from <= date && n.to >= date; }).forEach(function(n){ o[n.sid] = (o[n.sid] ? o[n.sid] + ' / ' : '') + n.reason; }); return o; }
+  function homeworkFor(c, from){ return find('Homework', function(h){ return h.cls === c && h.due >= from; }).sort(function(a, b){ return a.due < b.due ? -1 : 1; }).slice(0, 40).map(function(h){ return { id: h.id, subject: h.subject, title: h.title, text: h.text, due: h.due }; }); }
+
+  var open = {
+    // The Android apps check for news in the background with a key of their own. The answer holds only numbers, never names.
+    ping: function(q){ var k = String(q.key || ''); if (!/^[a-f0-9]{48,80}$/.test(k)) return { off: true }; var h = E.hmac('p' + k), r = find('PushKeys', function(x){ return x.h === h; })[0]; if (!r) return { off: true };
+      var u = user(r.username); if (!u || u.active === '0' || u.ver !== r.ver) return { off: true };
+      if (u.role === 'parent') { var ks = links(u), since = /^\d{4}-\d\d-\d\dT/.test(q.since || '') ? q.since : E.now();
+        return { role: 'parent', now: E.now(), d: find('Behaviour', function(x){ return ks.indexOf(x.sid) >= 0 && x.show !== '0' && x.at > since; }).length, c: find('Behaviour', function(x){ return ks.indexOf(x.sid) >= 0 && x.show !== '0' && x.kind === 'Concern' && x.at > since; }).length, ok: find('AbsenceNotes', function(x){ return x.by === u.username && x.okat > since; }).map(function(x){ return x.ok; }) }; }
+      var a = staff.alerts({}, u); return { role: 'staff', n: a.n || 0, w: a.w || 0, m: a.m || 0, an: a.an || 0 }; },
+    pushOff: function(q){ var k = String(q.key || ''); if (!/^[a-f0-9]{48,80}$/.test(k)) return {}; var h = E.hmac('p' + k); return E.lock(function(){ find('PushKeys', function(x){ return x.h === h; }).forEach(function(x){ E.del('PushKeys', x); }); return {}; }); },
+    // homework and dates hold no student names, so the public pages can read them
+    homework: function(q){ var c = normClass(q.cls); if (E.classList && E.classList().indexOf(c) < 0) fail('Choose your class.'); var k = 'hw' + c, v = E.cacheGet(k); if (v) return { list: JSON.parse(v) }; var l = homeworkFor(c, kiToday()).map(function(h){ delete h.id; return h; }); E.cacheSet(k, JSON.stringify(l), 600); return { list: l }; },
+    // House points for everyone to see: each good behaviour gives 1 point to the student's house, each concern takes 1 away. Only totals, no names.
+    housePoints: function(){ var v = E.cacheGet('hp'); if (v) return JSON.parse(v); var y = kiToday().slice(0, 4), m = kiToday().slice(0, 7), H = ['Aquinas','Chanel','Marcellin','Louis'], o = {}; H.forEach(function(h){ o[h] = { house: h, year: 0, month: 0, good: 0, concern: 0 }; });
+      E.rows('Behaviour').forEach(function(x){ if (x.date.slice(0, 4) !== y) return; var h = String(x.cls).split(' ').pop(), r = o[h]; if (!r) return; var p = x.kind === 'Good' ? 1 : -1; r.year += p; if (x.date.slice(0, 7) === m) r.month += p; if (p > 0) r.good++; else r.concern++; });
+      var out = { year: y, houses: H.map(function(h){ return o[h]; }).sort(function(a, b){ return b.year - a.year; }) }; E.cacheSet('hp', JSON.stringify(out), 600); return out; },
+    calendar: function(){ var v = E.cacheGet('dates'); if (v) return JSON.parse(v); var o = { terms: cal(), events: E.rows('Events').map(function(x){ return [x.title, x.from, x.to]; }) }; E.cacheSet('dates', JSON.stringify(o), 600); return o; },
+    status: function(){ return { ready: E.rows('Users').some(function(r){ return r.role === 'admin'; }) }; },
+    setup: function(q){
+      return E.lock(function(){
+        if (open.status().ready) fail('Setup is already finished. Please sign in.');
+        if ((+E.cacheGet('setup') || 0) >= 8) fail('Too many tries. Wait 15 minutes.');
+        var c = setting('Setup code');
+        if (!c || !c.value || !same(String(c.value), String(q.code || '').trim())) { E.cacheSet('setup', String((+E.cacheGet('setup') || 0) + 1), 900); fail('That setup code is not correct.'); }
+        var r = { username: uname(q.username), name: str(q.name, 60, 'your name'), role: 'admin', active: '1', links: '', ver: '0' };
+        setPw(r, checkPw(q.password, r), false); E.add('Users', [r]); c.value = ''; E.set('Settings', c); log(r, 'setup');
+        return { token: session(r), user: pub(r) };
+      });
+    },
+    // notices for everyone, read by the public home page
+    notices: function(){ var c = E.cacheGet('notices'); if (c) return { list: JSON.parse(c) }; var l = live('all'); E.cacheSet('notices', JSON.stringify(l), 600); return { list: l }; },
+    // "Forgot password" only leaves a request for the administrators. The answer is always the same, so nobody can find out which usernames exist.
+    forgot: function(q){ var n = String(q.username || '').trim().toLowerCase().slice(0, 60); if (!n) fail('Type your username first.');
+      var h = 'fg' + E.now().slice(0, 13), c = +E.cacheGet(h) || 0, k = 'fp' + E.hmac('fp' + n); if (c >= 60) fail('Many people are asking now. Please try again in one hour, or ask the school.');
+      if (!E.cacheGet(k)) { E.cacheSet(h, String(c + 1), 3600); E.cacheSet(k, '1', 600); var r = user(n); if (r && r.active !== '0') E.lock(function(){ var o = find('Forgot', function(x){ return x.username === n; })[0]; if (o) { o.at = E.now(); E.set('Forgot', o); } else E.add('Forgot', [{ username: n, at: E.now() }]); log(null, 'forgot', n); });
+        if (r && r.active !== '0') tell(r); }
+      return {}; },
+    login: function(q){
+      var n = String(q.username || '').trim().toLowerCase().slice(0, 60), k = 'f' + E.hmac('f' + n), f; renew(n); f = +E.cacheGet(k) || 0;
+      var k6 = 'g' + E.hmac('g' + n), f6 = +E.cacheGet(k6) || 0, first = (user(n) || {}).must === '1', cap = first ? 12 : 30; if ((user(n) || {}).hash === 'locked') fail('This first password is locked after too many wrong tries. The school can give you a new one.'); if (f6 >= cap) fail('Too many wrong tries. This account is locked for 6 hours. The school can give you a new password.');
+      if (f >= 8) fail('Too many wrong tries. Wait 15 minutes, or ask the school to reset your password.');
+      if (!user(n) && waiting().some(function(w){ return w.username === n; })) E.lock(function(){ adopt(waiting().filter(function(w){ return w.username === n; })); });
+      var r = user(n), p = String(q.password || '').slice(0, 100), ok = same(hashPw(p, r ? r.salt : 'none'), r ? r.hash : 'none');
+      if (!r || !ok || r.active === '0') { E.cacheSet(k, String(f + 1), 900); E.cacheSet(k6, String(f6 + 1), 21600); if (r && first && f6 + 1 >= cap) E.lock(function(){ var u = user(n); u.hash = 'locked'; E.set('Users', u); if (E.slipDone) E.slipDone(n, 'Locked after many wrong tries. Make a new password.'); }); if (r && f6 + 1 === cap) alert_(r, 'Account locked: ' + r.name, 'Someone typed a wrong password ' + cap + ' times for the username ' + r.username + ', so it is locked' + (first ? '' : ' for 6 hours') + '.\n\nIf this was not the person themselves, someone may be trying to guess the password. To open the account again, give the person a new password in Accounts.'); fail('The username or password is not correct.'); }
+      E.cacheDel(k); E.cacheDel(k6); log(r, 'login'); device(r, q);
+      return opened(q, r);
+    }
+  };
+  // The Sheet writes a username and first password by itself. The account is made from that row when it is first needed.
+  function waiting(){ if (!E.slips) return []; var have = {}; E.rows('Users').forEach(function(u){ have[u.username] = 1; }); return E.slips().filter(function(r){ return r.username && r.password && /^Ready/.test(r.result) && !have[r.username]; }); }
+  function adopt(list){ if (E.fresh) E.fresh(); var studs = E.rows('Students').filter(function(s){ return s.active !== '0'; }), cls = E.classList(), made = [], bad = [], seen = {};
+    list.forEach(function(r){ try { var u = uname(r.username); if (seen[u]) fail('This username is used twice. Delete it, then type the name again.'); seen[u] = 1; var x = { username: u, name: r.name, role: r.role, active: '1', links: slipLinks(r, studs, cls, smap().by).join(';'), ver: '0' }; setPw(x, checkPw(r.password), true); made.push([r, x]); } catch (e) { if (!e.user) throw e; bad.push({ name: r.name || 'Row ' + r._r, why: e.message }); E.slipSet(r, '', '', 'Please fix: ' + e.message); } });
+    if (made.length) { E.add('Users', made.map(function(m){ return m[1]; })); made.forEach(function(m){ E.slipSet(m[0], m[1].username, m[0].password, 'Ready. Account made. ' + give(m[1].role)); log(null, 'accountFromSheet', m[1].username); }); }
+    return { made: made.length, bad: bad }; }
+  function uname(u){ u = String(u || '').trim().toLowerCase(); if (!/^[a-z0-9][a-z0-9._-]{2,29}$/.test(u)) fail('Use 3 to 30 letters or numbers for the username, with no spaces.'); return u; }
+
+  // What a signed-in person needs. The website asks for the first page in the same answer, so it does not have to wait again.
+  function opened(q, r){ var o = { token: session(r), user: pub(r) }; if (!q.home || r.must === '1') return o;
+    try { if (r.role === 'parent') { var c = parent.children({}, r), l = c.children; o.home = [['children', {}, c], ['myNotices', {}, any.myNotices()]]; var s = l.filter(function(x){ return x.id === q.kid; })[0] || l[0]; if (s) o.home.push(['child', { sid: s.id }, parent.child({ sid: s.id }, r)]); } else o.home = [['boot', {}, staff.boot({}, r)]]; } catch (e) { delete o.home; }
+    return o; }
+  function live(who){ var t = new Date(Date.parse(E.now()) + 12 * 36e5).toISOString().slice(0, 10); // Kiribati date
+    return find('Notices', function(n){ return n.until >= t && (who === 'any' || n.who === who); }).map(function(n){ return { title: n.title, text: n.text, at: n.at }; }).sort(function(a, b){ return a.at < b.at ? 1 : -1; }).slice(0, 6); }
+  var any = {
+    // A key for the phone app's background checks. Up to 3 phones for each person; a new password stops the old keys.
+    pushKey: function(q, me){ var k = (E.uuid() + E.uuid() + E.uuid()).replace(/-/g, '').slice(0, 64); return E.lock(function(){ var l = find('PushKeys', function(x){ return x.username === me.username; }).sort(function(a, b){ return a.at < b.at ? -1 : 1; });
+      while (l.length >= 3) E.del('PushKeys', l.shift()); E.add('PushKeys', [{ h: E.hmac('p' + k), username: me.username, ver: me.ver, at: E.now() }]); return { key: k }; }); },
+    myNotices: function(){ return { list: live('any') }; },
+    logout: function(q, me){ E.cacheDel('s' + E.hmac('s' + q.token)); return {}; },
+    me: function(q, me){ return { user: pub(me) }; },
+    changePw: function(q, me){
+      return E.lock(function(){ var r = user(me.username);
+        if (!same(hashPw(String(q.old || ''), r.salt), r.hash)) fail('Your current password is not correct.');
+        if (q.old === q.password) fail('Choose a password that is different from the old one.');
+        setPw(r, checkPw(q.password, r), false); E.set('Users', r); if (E.slipDone) E.slipDone(r.username, 'Has chosen their own password'); answered(r.username); log(me, 'changePw'); return opened(q, r); });
+    }
+  };
+
+  var parent = {
+    children: function(q, me){ var l = links(me); return { children: find('Students', function(s){ return l.indexOf(s.id) >= 0; }).map(function(s){ return { id: s.id, first: s.first, last: s.last, cls: s.cls }; }) }; },
+    child: function(q, me){ if (links(me).indexOf(q.sid) < 0) fail('You can only see your own child.'); var o = report(q.sid); o.homework = homeworkFor(o.student.cls, kiToday()); o.notes = find('AbsenceNotes', function(n){ return n.sid === q.sid && n.by === me.username; }).map(function(n){ return { id: n.id, from: n.from, to: n.to, reason: n.reason, ok: n.ok || '' }; }).reverse().slice(0, 20); return o; },
+    saveNote: function(q, me){ if (links(me).indexOf(q.sid) < 0) fail('You can only write about your own child.'); var x = str(q.reason, 300, 'reason'), t = kiToday(); if (!isDate(q.from)) fail('Choose the first day away.'); var to = q.to || q.from; if (!isDate(to) || to < q.from) fail('The last day must be the same as the first day, or after it.');
+      if (q.from < plus(t, -30) || to > plus(t, 60)) fail('Choose days from the last 30 days or the next 60 days.');
+      return E.lock(function(){ if (find('AbsenceNotes', function(n){ return n.by === me.username && n.at.slice(0, 10) === E.now().slice(0, 10); }).length >= 10) fail('You have sent many notes today. Please call the school.'); E.add('AbsenceNotes', [{ id: 'B' + E.uuid().slice(0, 12), sid: q.sid, from: q.from, to: to, reason: x, by: me.username, at: E.now() }]); log(me, 'saveNote', q.sid); return {}; }); },
+    // The parent says that they talked with the child about a concern. The teachers of the class can read the answer.
+    talked: function(q, me){ return E.lock(function(){ var o = find('Behaviour', function(x){ return x.id === q.id; })[0]; if (!o || o.show === '0' || links(me).indexOf(o.sid) < 0) fail('That record was not found.'); if (o.kind !== 'Concern') fail('This is only for a concern.'); if (o.talk) fail('This was already answered. Open the page again to see it.'); o.talk = E.now(); o.talkby = me.username; o.reply = String(q.reply || '').trim().slice(0, 300); E.set('Behaviour', o); log(me, 'talked', o.id); return {}; }); },
+    delNote: function(q, me){ return E.lock(function(){ var n = find('AbsenceNotes', function(x){ return x.id === q.id && x.by === me.username; })[0]; if (!n) fail('That note was not found.'); if (n.ok === 'yes') fail('The school has approved this note, so it cannot be deleted. Please call the school if it is wrong.'); E.del('AbsenceNotes', n); return {}; }); }
+  };
+  // src holds the records already read once, so a whole class is fast
+  function source(){ return { att: E.rows('Attendance').map(function(r){ return [r.date, parse(r.marks)]; }), ass: E.rows('Assessments').map(function(a){ return [a, parse(a.marks)]; }) }; }
+  // The principal's signature is kept in the private Sheet. It is sent only with a report that the principal has approved from their own account.
+  function sigImg(){ var v = (setting('Principal signature') || {}).value || ''; return /^data:image\/(png|webp|jpeg);base64,[A-Za-z0-9+\/=]+$/.test(v) ? v : ''; }
+  // A form teacher draws a signature in their own account. It shows only beside a summary that the same person wrote.
+  function isForm(me){ return (me.role === 'teacher' || me.role === 'admin') && duties(me).some(function(d){ return low(d.subject) === low(FORM); }); }
+  function handOf(n){ var o = find('Signatures', function(x){ return x.username === n; })[0]; return o && /^data:image\/png;base64,[A-Za-z0-9+\/]+=*$/.test(o.img) ? o.img : ''; }
+  function isPrincipal(me){ return me.role === 'admin' && low(me.links) === 'principal'; }
+  // A change to the marks or comments after that takes the signature off, so it never stands on something the principal has not seen.
+  function unsign(c, term){ find('Signed', function(x){ return x.cls === c && x.term === term; }).forEach(function(x){ E.del('Signed', x); }); }
+  // Average and position in class for each term. The average is the mean of the subject totals, made from AFL 1 to 3. Same average, same position.
+  function places(cls, src){ src.pl = src.pl || {}; if (src.pl[cls]) return src.pl[cls]; var ids = {}, g = {}, out = {}; roll(cls).forEach(function(s){ ids[s.id] = 1; });
+    src.ass.forEach(function(x){ var a = x[0]; if (!/^AFL/.test(a.type)) return; for (var id in x[1]) { if (!own(ids, id) || x[1][id] === '' || x[1][id] == null) continue; var t = g[a.term] = g[a.term] || {}, u = t[id] = t[id] || {}, z = u[a.subject] = u[a.subject] || [0, 0]; z[0] += +x[1][id]; z[1] += +a.max; } });
+    Object.keys(g).forEach(function(t){ var av = {}; Object.keys(g[t]).forEach(function(id){ var l = Object.keys(g[t][id]).map(function(u){ return g[t][id][u][0] / g[t][id][u][1] * 100; }); av[id] = l.reduce(function(a, b){ return a + b; }, 0) / l.length; });
+      var k = Object.keys(av); out[t] = {}; k.forEach(function(id){ out[t][id] = [1 + k.filter(function(o){ return av[o] > av[id] + 1e-9; }).length, k.length, Math.round(av[id] * 100) / 100]; }); });
+    return src.pl[cls] = out; }
+  function report(sid, src){ src = src || source();
+    var s = find('Students', function(r){ return r.id === sid; })[0]; if (!s) fail('That student was not found.');
+    var names = {}; E.rows('Users').forEach(function(u){ if (u.role !== 'parent') names[u.username] = u.name; });
+    var dy = {}; src.att.forEach(function(r){ var m = r[1][sid]; if (m && /[PSAE]/.test(m)) dy[r[0]] = mergeDay(dy[r[0]], m); }); var att = Object.keys(dy).sort().map(function(d){ return [d, dy[d]]; });
+    var marks = []; src.ass.forEach(function(x){ var a = x[0], v = x[1][sid]; if (v != null && v !== '') marks.push({ subject: a.subject, term: a.term, type: a.type, title: a.title, max: +a.max, date: a.date, score: +v }); });
+    var pl = places(s.cls, src), place = {}; Object.keys(pl).forEach(function(t){ if (own(pl[t], sid) && pl[t][sid][1] >= 3) place[t] = pl[t][sid].slice(0, 2); });
+    var tch = {}; find('Users', function(u){ return (u.role === 'teacher' || u.role === 'admin') && u.active !== '0'; }).forEach(function(u){ duties(u).forEach(function(d){ if (d.cls === s.cls && !tch[d.subject]) tch[d.subject] = u.name; }); }); var fm = forms()[s.cls]; if (fm) tch[FORM] = fm.name;
+    var sg = {}; find('Signed', function(x){ return x.cls === s.cls; }).forEach(function(x){ sg[x.term] = { name: x.name, at: x.at }; });
+    var fb = {}, fs; find('Comments', function(x){ return x.sid === sid && x.subject === FORM && x.text; }).forEach(function(x){ fb[x.term] = x.by; }); if (!src.many) { fs = {}; Object.keys(fb).forEach(function(t){ var h = handOf(fb[t]); if (h) fs[t] = h; }); }
+    return { student: { id: s.id, first: s.first, last: s.last, cls: s.cls, sex: s.sex || '' }, formBy: src.many ? fb : undefined, fsig: fs, place: place, signed: sg, sig: Object.keys(sg).length && !src.many ? sigImg() : undefined, teachers: tch, attendance: att, marks: marks, grades: GRADES,
+      behaviour: find('Behaviour', function(x){ return x.sid === sid && x.show !== '0'; }).map(function(x){ return { id: x.id, date: x.date, kind: x.kind, type: x.type, note: x.note, act: x.act, talk: x.talk, reply: x.reply, by: names[x.by] || 'Teacher', dmact: x.dmact || '', det: x.detdate || '', period: x.period || '' }; }).sort(function(a, b){ return a.date < b.date ? 1 : -1; }),
+      spans: (function(){ var y = (/^Year (\d+)/.exec(s.cls) || [])[1]; return cal().filter(function(t){ return /^Term/.test(t[0]) && String(t[1]).split(/\D+/).indexOf(y) >= 0; }).map(function(t){ return [t[2].slice(0, 4) + ' ' + t[0], t[2], t[3]]; }); })(),
+      comments: find('Comments', function(c){ return c.sid === sid && c.text; }).map(function(c){ return { subject: c.subject, term: c.term, text: c.text, by: names[c.by] || 'Teacher', at: c.at }; }) };
+  }
+
+  var _sm = null, _smAt = 0;
+  function smap(){ if (_sm && E.now && +new Date(E.now()) - _smAt < 1500 && +new Date(E.now()) >= _smAt) return _sm; _sm = smap1(); _smAt = E.now ? +new Date(E.now()) : 0; return _sm; }
+  function smap1(){ var v = E.cacheGet('subj'); if (v) return JSON.parse(v); var m = E.subjectRows ? subjMap(E.subjectRows()) : { by: {}, opt: {} }; E.cacheSet('subj', JSON.stringify(m), 120); return m; }
+  function optional(c, s){ return (smap().opt[c] || []).indexOf(s) >= 0; }
+
+  var staff = {
+    boot: function(q, me){ if (E.backup) E.backup(false);
+      if (me.role === 'teacher') { var du = duties(me), by = smap().by, all = {}; du.forEach(function(d){ all[d.cls] = by[d.cls] || []; }); return { duties: du, all: all, calendar: cal() }; }
+      var cl = {}, su = {}; if (E.classList) E.classList().forEach(function(c){ cl[c] = 1; }); E.rows('Students').forEach(function(s){ if (s.active !== '0') cl[s.cls] = 1; });
+      E.rows('Users').forEach(function(u){ if (u.role === 'teacher') duties(u).forEach(function(d){ su[d.subject] = 1; }); });
+      E.rows('Assessments').forEach(function(a){ su[a.subject] = 1; }); if (E.subjects) E.subjects().forEach(function(x){ su[x] = 1; });
+      var m = smap(); return { classes: Object.keys(cl).sort(), subjects: Object.keys(su).sort(), by: m.by, calendar: cal(), asked: asked().length };
+    },
+    getAtt: function(q, me){ var c = normClass(q.cls); canClass(me, c); var d = day(c, q.date), p = period(q.period, d);
+      var all = find('Attendance', function(x){ return x.cls === c && x.date.slice(0,4) === q.date.slice(0,4); }), r = all.filter(function(x){ return x.date === q.date; })[0], sum = {}, m = r ? parse(r.marks) : {}, by = r ? parse(r.by)[p] : null, now = {}, id;
+      all.forEach(function(x){ var k = parse(x.marks); for (var id in k) { sum[id] = sum[id] || { P:0, S:0, A:0, E:0 }; for (var i = 0; i < k[id].length; i++) if (sum[id][k[id][i]] != null) sum[id][k[id][i]]++; } });
+      for (id in m) if (CODES.indexOf(m[id][p - 1]) >= 0) now[id] = m[id][p - 1];
+      var u = by && user(by[0]); var st = roll(c), an = notesOn(q.date), nt = {}; st.forEach(function(s){ if (an[s.id]) nt[s.id] = an[s.id]; }); return { students: st, notes: nt, marks: now, day: m, term: d.term, periods: d.periods, period: p, saved: by ? by[1] : '', by: u ? u.name : '', totals: sum }; },
+    saveAtt: function(q, me){ var c = normClass(q.cls); canClass(me, c); var d = day(c, q.date), p = period(q.period, d), today = new Date(Date.parse(E.now()) + 432e5).toISOString().slice(0, 10);
+      if (me.role !== 'admin' && q.date > today) fail('You cannot record attendance for a future day.');
+      return E.lock(function(){ var ids = roll(c).map(function(s){ return s.id; }), r = find('Attendance', function(x){ return x.cls === c && x.date === q.date; })[0], m = r ? parse(r.marks) : {}, by = r ? parse(r.by) : {}, n = 0, col = {};
+        for (var id in q.marks) { if (ids.indexOf(id) < 0) fail('A student in this list is not in the class any more. Open the class again.'); var v = q.marks[id]; if (v && CODES.indexOf(v) < 0) fail('Use Present, Sick, Absent or Excused.'); m[id] = putMark(m[id], p, v); col[id] = v || ''; if (v) n++; }
+        by[p] = [me.username, E.now()];
+        if (r) { r.marks = JSON.stringify(m); r.by = JSON.stringify(by); r.at = E.now(); E.set('Attendance', r); } else E.add('Attendance', [{ date: q.date, cls: c, marks: JSON.stringify(m), by: JSON.stringify(by), at: E.now() }]);
+        var shown = true; if (E.paint) try { shown = E.paint(c, q.date, p, col); } catch (e) { shown = false; if (E.oops) E.oops(e); }
+        log(me, 'saveAtt', c + ' ' + q.date + ' period ' + p); return { count: n, shown: shown }; }); },
+    getMarks: function(q, me){ var c = normClass(q.cls); canSubject(me, c, q.subject); var st = roll(c), ids = st.map(function(s){ return s.id; }), com = {};
+      find('Comments', function(x){ return x.subject === q.subject && x.term === q.term && ids.indexOf(x.sid) >= 0; }).forEach(function(x){ com[x.sid] = x.text; });
+      return { students: st, comments: com, option: optional(c, q.subject), grades: GRADES, avg: q.subject === FORM ? places(c, source())[q.term] || {} : undefined, list: find('Assessments', function(a){ return a.cls === c && a.subject === q.subject && a.term === q.term; }).map(function(a){ return { id: a.id, type: a.type, title: a.title, max: +a.max, date: a.date, marks: parse(a.marks) }; }) }; },
+    saveMarks: function(q, me){ var c = normClass(q.cls), s = str(q.subject, 40, 'subject'); if (low(s) === low(FORM)) fail('A form teacher writes comments only. Choose a subject for marks.'); canSubject(me, c, s);
+      var max = +q.max; if (!(max > 0 && max <= 1000)) fail('Enter the total marks, for example 50.'); if (TYPES.indexOf(q.type) < 0) fail('Choose AFL 1, AFL 2, AFL 3, Test, Assignment or Exam.'); if (!isDate(q.date)) fail('Choose a date.'); if (!/^\d{4} Term [123]$/.test(q.term)) fail('Choose a term.');
+      var afl = /^AFL/.test(q.type), title = afl ? q.type : str(q.title, 80, 'name for this work'), nid = q.cid ? 'W' + cid(q.cid) : ''; // cid: the app made this number, so sending twice never makes two
+      return E.lock(function(){ var ids = roll(c).map(function(x){ return x.id; }), old = q.id || nid ? find('Assessments', function(a){ return a.id === (q.id || nid); })[0] : null;
+        if ((q.id || old) && (!old || old.cls !== c || old.subject !== s)) fail('That work was not found. Open the class again.');
+        if (afl && find('Assessments', function(a){ return a.cls === c && a.subject === s && a.term === q.term && a.type === q.type && (!old || a.id !== old.id); }).length) fail(q.type + ' is already there for this subject and term. Open it to change the marks.');
+        if (afl) { var used = find('Assessments', function(a){ return a.cls === c && a.subject === s && a.term === q.term && /^AFL/.test(a.type) && (!old || a.id !== old.id); }).reduce(function(z, a){ return z + +a.max; }, 0); if (used + max > 100) fail('AFL 1, AFL 2 and AFL 3 add up to 100. The others already use ' + used + ', so ' + q.type + ' can be out of ' + (100 - used) + ' at most.'); }
+        var m = old ? parse(old.marks) : {};
+        for (var id in q.marks) { if (ids.indexOf(id) < 0) fail('A student in this list is not in the class any more. Open the class again.'); var v = q.marks[id]; if (v === '' || v == null) { delete m[id]; continue; } v = +v; if (!(v >= 0 && v <= max)) fail('Every mark must be between 0 and ' + max + '.'); m[id] = v; }
+        for (var k in m) if (m[k] > max) fail('A saved mark is higher than ' + max + '.');
+        var r = old || { id: nid || 'W' + E.uuid().slice(0, 12), cls: c, subject: s }; r.term = q.term; r.type = q.type; r.title = title; r.max = String(max); r.date = q.date; r.marks = JSON.stringify(m); r.by = me.username; r.at = E.now();
+        if (afl) unsign(c, q.term); if (old) E.set('Assessments', r); else E.add('Assessments', [r]); log(me, 'saveMarks', c + ' ' + s + ' ' + title); return { id: r.id }; }); },
+    // The marks table: AFL 1 to 3 for a whole class at once. Only the marks that changed are sent.
+    saveTable: function(q, me){ var c = normClass(q.cls), s = str(q.subject, 40, 'subject'); if (low(s) === low(FORM)) fail('A form teacher writes comments only. Choose a subject for marks.'); canSubject(me, c, s); if (!/^\d{4} Term [123]$/.test(q.term)) fail('Choose a term.'); if (!isDate(q.date)) fail('Choose a date.');
+      var T = TYPES.slice(0, 3), mk = q.marks || {}, mx = q.max || {};
+      return E.lock(function(){ var ids = {}, seen = 0; roll(c).forEach(function(x){ ids[x.id] = x.first + ' ' + x.last; }); var old = {}, next = {}, sum = 0; find('Assessments', function(a){ return a.cls === c && a.subject === s && a.term === q.term && T.indexOf(a.type) >= 0; }).forEach(function(a){ old[a.type] = a; });
+        T.forEach(function(k){ next[k] = old[k] ? parse(old[k].marks) : {}; });
+        for (var i in mk) { var z = i.split('|'), k = z[0], id = z[1], v = mk[i]; if (T.indexOf(k) < 0) fail('Use AFL 1, AFL 2 or AFL 3.'); if (own(ids, id) === null) fail('A student in this list is not in the class any more. Open the class again.'); if (v === '' || v == null) delete next[k][id]; else { if (!/^\d+(\.\d+)?$/.test(String(v))) fail('Use numbers only for marks.'); next[k][id] = +v; } seen++; }
+        var todo = []; T.forEach(function(k){ var n = Object.keys(next[k]).length, max = +(mx[k] || (old[k] || {}).max || 0); if (!n) { if (old[k]) todo.push([k, 0]); return; } if (!(max > 0 && max <= 100)) fail('Type what ' + k + ' is out of, for example 20.'); sum += max; for (var id in next[k]) if (next[k][id] > max) fail(k + ' for ' + (own(ids, id) || 'a student who left') + ' is ' + next[k][id] + ', but it is out of ' + max + '.'); var j = JSON.stringify(next[k]); if (!old[k] || +old[k].max !== max || JSON.stringify(parse(old[k].marks)) !== j) todo.push([k, max, j]); });
+        if (sum > 100) fail('AFL 1, AFL 2 and AFL 3 add up to ' + sum + '. They can add up to 100 at most.');
+        var add = []; todo.filter(function(t){ return t[1]; }).forEach(function(t){ var r = old[t[0]] || { id: 'W' + E.uuid().slice(0, 12), cls: c, subject: s, term: q.term, type: t[0], title: t[0], date: q.date }; r.max = String(t[1]); r.marks = t[2]; r.by = me.username; r.at = E.now(); if (old[t[0]]) E.set('Assessments', r); else add.push(r); }); if (add.length) E.add('Assessments', add);
+        todo.filter(function(t){ return !t[1]; }).map(function(t){ return old[t[0]]; }).sort(function(a, b){ return b._r - a._r; }).forEach(function(r){ E.del('Assessments', r); });
+        if (todo.length) { unsign(c, q.term); log(me, 'saveTable', c + ' ' + s + ' ' + q.term + ' ' + seen); } return { saved: seen }; }); },
+    delMarks: function(q, me){ return E.lock(function(){ var a = find('Assessments', function(x){ return x.id === q.id; })[0]; if (!a) fail('That work was not found.'); canSubject(me, a.cls, a.subject); if (/^AFL/.test(a.type)) unsign(a.cls, a.term); E.del('Assessments', a); log(me, 'delMarks', a.cls + ' ' + a.subject + ' ' + a.title + ' ' + a.marks); return {}; }); },
+    saveComments: function(q, me){ var c = normClass(q.cls); canSubject(me, c, q.subject); if (!/^\d{4} Term [123]$/.test(q.term)) fail('Choose a term.');
+      return E.lock(function(){ var ids = roll(c).map(function(x){ return x.id; }), add = [];
+        for (var id in q.comments) { if (ids.indexOf(id) < 0) fail('That student is not in this class.'); var t = String(q.comments[id] || '').trim().slice(0, 600), o = find('Comments', function(x){ return x.sid === id && x.subject === q.subject && x.term === q.term; })[0];
+          if (o) { o.text = t; o.by = me.username; o.at = E.now(); E.set('Comments', o); } else if (t) add.push({ sid: id, subject: q.subject, term: q.term, text: t, by: me.username, at: E.now() }); }
+        if (add.length) E.add('Comments', add); unsign(c, q.term); log(me, 'saveComments', c + ' ' + q.subject); return {}; }); },
+    preview: function(q, me){ var s = find('Students', function(r){ return r.id === q.sid; })[0]; if (!s) fail('That student was not found.'); if (me.role !== 'admin') fail('Only the administrator can open this.'); return report(q.sid); }
+  };
+
+  // A teacher adds a student who is missing from their own class.
+  staff.addStudent = function(q, me){ var c = normClass(q.cls); canClass(me, c); realClass(c, ''); var f = str(q.first, 40, 'first name'), l = str(q.last, 40, 'last name'), x = sexOf(q.sex); if (!/[a-z]/i.test(f) || /[<>=]/.test(f + l)) fail('Type the name with letters only.');
+    return E.lock(function(){ if (E.fresh) E.fresh(); var all = E.rows('Students'), k = low(f + ' ' + l), same = all.filter(function(s){ return low(s.first + ' ' + s.last) === k || low(s.last + ' ' + s.first) === k; }), here = same.filter(function(s){ return s.cls === c; })[0];
+      if (here) fail(here.active === '0' ? here.first + ' ' + here.last + ' is marked as left school. Ask the administrator to change it.' : here.first + ' ' + here.last + ' is already in this class. Press Update class lists to see the name.');
+      var other = same.filter(function(s){ return s.active !== '0'; })[0]; if (other && q.sure !== true) return { ask: 'There is already a ' + other.first + ' ' + other.last + ' in ' + other.cls + '. If this is the same student, ask the administrator to move them, so the records stay together. If this is a different student, press Add again.' };
+      if (all.filter(function(s){ return s.cls === c && s.active !== '0'; }).length >= 80) fail('This class already has 80 students. Ask the administrator.');
+      var n = all.reduce(function(m, s){ return Math.max(m, +s.id.slice(1) || 0); }, 0) + 1, r = { id: E.nextId ? E.nextId(c) : 'S' + ('000' + n).slice(-4), first: f, last: l, cls: c, active: '1', sex: x }; E.add('Students', [r]); log(me, 'addStudent', r.id + ' ' + f + ' ' + l + ' ' + c); return { id: r.id, first: f, last: l, sex: x }; }); };
+  staff.getHomework = function(q, me){ var c = normClass(q.cls); canClass(me, c); return { list: homeworkFor(c, plus(kiToday(), -14)).filter(function(h){ return me.role === 'admin' || duties(me).some(function(d){ return d.cls === c && d.subject === h.subject; }); }) }; };
+  staff.saveHomework = function(q, me){ var c = normClass(q.cls), s = str(q.subject, 40, 'subject'); canSubject(me, c, s); realClass(c, ''); var t = str(q.title, 80, 'name for this homework'), x = String(q.text || '').trim().slice(0, 600); if (!isDate(q.due)) fail('Choose the day it is due.'); if (q.due < kiToday()) fail('The due day has already passed. Choose another day.'); if (q.due > plus(kiToday(), 365)) fail('That due day is too far away.');
+    return E.lock(function(){ var o = q.id ? find('Homework', function(h){ return h.id === q.id; })[0] : null; if (q.id && (!o || o.cls !== c || o.subject !== s)) fail('That homework was not found.'); var r = o || { id: 'H' + E.uuid().slice(0, 12), cls: c, subject: s }; r.title = t; r.text = x; r.due = q.due; r.by = me.username; r.at = E.now(); if (o) E.set('Homework', r); else E.add('Homework', [r]); E.cacheDel('hw' + c); log(me, 'saveHomework', c + ' ' + s + ' ' + t); return {}; }); };
+  staff.delHomework = function(q, me){ return E.lock(function(){ var o = find('Homework', function(h){ return h.id === q.id; })[0]; if (!o) fail('That homework was not found.'); canSubject(me, o.cls, o.subject); E.del('Homework', o); E.cacheDel('hw' + o.cls); log(me, 'delHomework', o.cls + ' ' + o.subject + ' ' + o.title); return {}; }); };
+  // everything the teacher app needs to work without internet: classes, names and lists
+  staff.pack = function(q, me){ var all = {}; E.rows('Students').forEach(function(s){ if (s.active !== '0') (all[s.cls] = all[s.cls] || []).push({ id: s.id, first: s.first, last: s.last, sex: s.sex || '' }); }); var b = staff.boot(q, me), du = me.role === 'admin' ? null : duties(me);
+    return { user: pub(me), calendar: cal(), holidays: holidays(), behave: BEHAVE, acts: ACTS, grades: GRADES, today: kiToday(), alerts: staff.alerts(q, me), classes: myClasses(me).map(function(c){ return { cls: c, subjects: du ? du.filter(function(d){ return d.cls === c; }).map(function(d){ return d.subject; }) : b.by[c] || b.subjects, all: du ? smap().by[c] || [] : undefined, option: smap().opt[c] || [], students: (all[c] || []).sort(function(x, y){ return (x.last + x.first).localeCompare(y.last + y.first); }) }; }) }; };
+  staff.saveBehaviour = function(q, me){ var c = normClass(q.cls); canClass(me, c); var id = 'K' + cid(q.cid); if (!isDate(q.date)) fail('Choose a date.'); if (q.date > kiToday()) fail('You cannot record behaviour for a future day.'); if (q.date < plus(kiToday(), -60)) fail('That day is too long ago.'); if (!own(BEHAVE, q.kind) || BEHAVE[q.kind].indexOf(q.type) < 0) fail('Choose what happened.');
+    var act = q.kind === 'Concern' ? String(q.act || '') : ''; if (act && ACTS.indexOf(act) < 0) fail('Choose what the school did from the list.'); if (q.type === 'Other' && !String(q.note || '').trim()) fail('Write what happened.'); var per = String(q.period || ''); if (per && !/^(Period [1-7]|Recess|Lunch|Before school|After school)$/.test(per)) fail('Choose the period from the list.');
+    var sids = (q.sids || []).filter(function(x, i, l){ return l.indexOf(x) === i; }), note = String(q.note || '').trim().slice(0, 300); if (!sids.length) fail('Choose at least one student.'); if (sids.length > 60) fail('Choose fewer students.');
+    return E.lock(function(){ var ids = roll(c).map(function(s){ return s.id; }), have = {}; find('Behaviour', function(x){ return x.id.indexOf(id + '-') === 0; }).forEach(function(x){ have[x.sid] = 1; });
+      var add = sids.filter(function(s){ if (ids.indexOf(s) < 0) fail('A student in this list is not in the class any more. Open the class again.'); return !have[s]; }).map(function(s){ return { id: id + '-' + s, sid: s, cls: c, date: q.date, kind: q.kind, type: q.type, note: note, show: q.show === false ? '0' : '1', by: me.username, at: E.now(), act: act, talk: '', talkby: '', reply: '', period: per }; });
+      if (add.length) { E.add('Behaviour', add); log(me, 'saveBehaviour', c + ' ' + q.kind + ' ' + q.type + ' ' + add.length); } return { count: sids.length }; }); };
+  staff.getBehaviour = function(q, me){ var mine = myClasses(me), only = q.cls ? normClass(q.cls) : ''; if (only) canClass(me, only); var nm = {}, who = {}; E.rows('Students').forEach(function(s){ nm[s.id] = s; }); E.rows('Users').forEach(function(u){ who[u.username] = u.name; });
+    return { behave: BEHAVE, acts: ACTS, students: only ? roll(only) : undefined, list: find('Behaviour', function(x){ return only ? x.cls === only : mine.indexOf(x.cls) >= 0; }).sort(function(a, b){ return a.date + a.at < b.date + b.at ? 1 : -1; }).slice(0, 200).map(function(x){ var s = nm[x.sid] || {}; return { id: x.id, sid: x.sid, first: s.first || '', last: s.last || '', cls: x.cls, date: x.date, kind: x.kind, type: x.type, note: x.note, show: x.show !== '0', act: x.act, talk: x.talk, reply: x.reply, by: who[x.by] || '', mine: x.by === me.username || me.role === 'admin', period: x.period || '', at: x.at }; }) }; };
+  // Discipline reports: the form teacher of the class and the Discipline Master (named in the Settings tab) see every concern, and how many are new.
+  function dmUser(){ var r = setting('Discipline Master'), v = r ? low(r.value) : ''; if (!v) return ''; var u = find('Users', function(x){ return x.active !== '0' && x.role !== 'parent' && (low(x.username) === v || low(x.name) === v); }); return u.length === 1 ? u[0].username : ''; }
+  function inScope(me){ if (me.username === dmUser() || me.role === 'admin') return { dm: true, cls: [] }; var o = {}; duties(me).forEach(function(d){ if (low(d.subject) === low(FORM)) o[d.cls] = 1; }); return { dm: false, cls: Object.keys(o) }; }
+  function seenRow(me){ return find('Seen', function(x){ return x.username === me.username; })[0]; }
+  function inList(me, sc){ if (!sc.dm && !sc.cls.length) return null; return find('Behaviour', function(x){ return x.kind === 'Concern' && (sc.dm || sc.cls.indexOf(x.cls) >= 0); }); }
+  // Messages between teachers and administrators. Parents cannot read or send them.
+  function staffUsers(){ return find('Users', function(u){ return u.active !== '0' && (u.role === 'teacher' || u.role === 'admin'); }); }
+  function unread(me){ return find('Messages', function(x){ return x.to === me.username && x.read !== '1'; }).length; }
+  staff.chatPeople = function(q, me){ var last = {}, un = {}; find('Messages', function(x){ return x.from === me.username || x.to === me.username; }).forEach(function(x){ var o = x.from === me.username ? x.to : x.from; if (!last[o] || x.at > last[o].at) last[o] = x; if (x.to === me.username && x.read !== '1') un[o] = (un[o] || 0) + 1; });
+    return { me: me.username, list: staffUsers().filter(function(u){ return u.username !== me.username; }).map(function(u){ var l = last[u.username]; return { username: u.username, name: u.name, admin: u.role === 'admin', last: l ? (l.from === me.username ? 'You: ' : '') + l.text.slice(0, 80) : '', at: l ? l.at : '', unread: un[u.username] || 0 }; }).sort(function(a, b){ return a.at === b.at ? a.name.localeCompare(b.name) : a.at < b.at ? 1 : -1; }) }; };
+  staff.chat = function(q, me){ var o = staffUsers().filter(function(u){ return u.username === q.with; })[0]; if (!o) fail('That teacher was not found.');
+    var l = find('Messages', function(x){ return (x.from === me.username && x.to === o.username) || (x.from === o.username && x.to === me.username); }).sort(function(a, b){ return a.at < b.at ? -1 : 1; }), news = l.filter(function(x){ return x.to === me.username && x.read !== '1'; });
+    if (news.length) E.lock(function(){ news.forEach(function(x){ x.read = '1'; E.set('Messages', x); }); });
+    return { with: { username: o.username, name: o.name }, list: l.slice(-200).map(function(x){ return { id: x.id, mine: x.from === me.username, text: x.text, at: x.at, read: x.read === '1' }; }) }; };
+  staff.send = function(q, me){ var o = staffUsers().filter(function(u){ return u.username === q.to; })[0]; if (!o || o.username === me.username) fail('Choose a teacher to write to.'); var t = String(q.text || '').trim(); if (!t) fail('Write a message.'); if (t.length > 1000) fail('That message is too long. Write less than 1000 letters.');
+    return E.lock(function(){ var hr = new Date(Date.parse(E.now()) - 36e5).toISOString(); if (find('Messages', function(x){ return x.from === me.username && x.at > hr; }).length >= 120) fail('You have sent many messages in the last hour. Please wait a little.');
+      var id = 'M' + (q.cid && /^[a-z0-9]{12,24}$/.test(q.cid) ? q.cid : E.uuid().replace(/-/g, '').slice(0, 16)); if (find('Messages', function(x){ return x.id === id; }).length) return { id: id };
+      E.add('Messages', [{ id: id, from: me.username, to: o.username, text: t, at: E.now(), read: '' }]); log(me, 'send', o.username); return { id: id }; }); };
+  // A student with 3 or more concerns in the last 14 days needs attention.
+  function watch(l){ var from = plus(kiToday(), -13), c = {}; l.forEach(function(x){ if (x.date >= from) { var k = x.sid; c[k] = c[k] || { sid: x.sid, cls: x.cls, n: 0 }; c[k].n++; } }); return Object.keys(c).map(function(k){ return c[k]; }).filter(function(w){ return w.n >= 3; }).sort(function(a, b){ return b.n - a.n; }); }
+  // Absence notes from parents go to the form teacher of the class, the Discipline Master, the administrators and the dean of that year (Deans tab).
+  function deanYears(me){ var out = []; (E.deanRows ? E.deanRows() : []).forEach(function(r){ var y = (/(\d+)/.exec(String(r[0])) || [])[1], n = low(r[1]); if (y && n && (n === low(me.username) || n === low(me.name))) out.push(y); }); return out; }
+  function noteScope(me){ var sc = inScope(me); if (sc.dm) return { all: true, cls: [], dean: [] }; var dy = deanYears(me); return { all: false, cls: sc.cls, dean: dy, on: sc.cls.length > 0 || dy.length > 0 }; }
+  function noteList(me){ var ns = noteScope(me); if (!ns.all && !ns.on) return null; var cl = {}; E.rows('Students').forEach(function(s){ cl[s.id] = s; }); var from = plus(kiToday(), -60);
+    return find('AbsenceNotes', function(n){ var s = cl[n.sid]; if (!s || n.to < from) return false; return ns.all || ns.cls.indexOf(s.cls) >= 0 || ns.dean.indexOf((/^Year (\d+)/.exec(s.cls) || [])[1]) >= 0; }); }
+  function notesNew(me){ var l = noteList(me); if (!l) return null; var s = (find('Seen', function(x){ return x.username === me.username + '#notes'; })[0] || {}).at || ''; return l.filter(function(n){ return n.at > s; }).length; }
+  staff.notes = function(q, me){ var l = noteList(me); if (!l) return { on: false, list: [] }; var sr = find('Seen', function(x){ return x.username === me.username + '#notes'; })[0], s = (sr || {}).at || '', st = {}, who = {}; E.rows('Students').forEach(function(x){ st[x.id] = x; }); E.rows('Users').forEach(function(u){ who[u.username] = u.name; });
+    var out = l.sort(function(a, b){ return a.at < b.at ? 1 : -1; }).slice(0, 200).map(function(n){ var x = st[n.sid] || {}; return { id: n.id, name: ((x.first || '') + ' ' + (x.last || '')).trim(), cls: x.cls || '', from: n.from, to: n.to, reason: n.reason, by: who[n.by] || 'Parent', at: n.at, fresh: n.at > s, ok: n.ok || '', okby: who[n.okby] || n.okby || '', okat: n.okat || '' }; });
+    if (q.seen) E.lock(function(){ var r = find('Seen', function(x){ return x.username === me.username + '#notes'; })[0], t = E.now(); if (r) { r.at = t; E.set('Seen', r); } else E.add('Seen', [{ username: me.username + '#notes', at: t }]); });
+    return { on: true, all: noteScope(me).all, list: out }; };
+  // Approve a parent's absence note: every school day it covers is marked E (excused) for all periods, but a P stays (the student came).
+  // Declining an approved note takes those E marks away again. Form teacher, dean of the year, Discipline Master and administrators can do this.
+  function excuse(n, on){ var s = E.rows('Students').filter(function(x){ return x.id === n.sid; })[0]; if (!s) fail('That student is not in the school list.'); var c = s.cls, days = 0, d = n.from;
+    while (d <= n.to && days < 80) { var info = null; try { info = day(c, d); } catch (e) {} if (info) { var r = find('Attendance', function(x){ return x.cls === c && x.date === d; })[0], m = r ? parse(r.marks) : {}, old = String(m[n.sid] || ''), nw = old, col = {}, ch = [];
+        for (var p = 1; p <= info.periods; p++) { var v = nw.charAt(p - 1); if (on && v !== 'P' && v !== 'E') { nw = putMark(nw, p, 'E'); ch.push(p); } if (!on && v === 'E') { nw = putMark(nw, p, ''); ch.push(p); } }
+        if (ch.length) { m[n.sid] = nw; if (r) { r.marks = JSON.stringify(m); r.at = E.now(); E.set('Attendance', r); } else E.add('Attendance', [{ date: d, cls: c, marks: JSON.stringify(m), by: '{}', at: E.now() }]);
+          if (E.paint) ch.forEach(function(p){ var o = {}; o[n.sid] = on ? 'E' : ''; try { E.paint(c, d, p, o); } catch (e) {} }); }
+        days++; } d = plus(d, 1); } return days; }
+  staff.noteOk = function(q, me){ var l = noteList(me); if (!l) fail('Only form teachers, deans, the Discipline Master and administrators can approve absence notes.'); var n = l.filter(function(x){ return x.id === q.id; })[0]; if (!n) fail('That note was not found, or it is not for your class or year.');
+    var want = q.ok === 'yes' ? 'yes' : q.ok === 'no' ? 'no' : fail('Choose Approve or Do not approve.');
+    return E.lock(function(){ var r = find('AbsenceNotes', function(x){ return x.id === n.id; })[0], was = r.ok || '', k = 0; if (was === want) return { ok: want, days: 0 };
+      if (want === 'yes') k = excuse(r, true); else if (was === 'yes') k = excuse(r, false);
+      r.ok = want; r.okby = me.username; r.okat = E.now(); E.set('AbsenceNotes', r); log(me, 'noteOk', r.sid + ' ' + want); return { ok: want, days: k }; }); };
+  staff.alerts = function(q, me){ var sc = inScope(me), l = inList(me, sc), mu = unread(me), nn = notesNew(me); if (!l) return { on: false, n: 0, m: mu, an: nn || 0, ns: nn !== null }; var s = (seenRow(me) || {}).at || ''; return { on: true, dm: sc.dm, n: l.filter(function(x){ return x.by !== me.username && x.at > s; }).length, w: watch(l).length, m: mu, an: nn || 0, ns: nn !== null }; };
+  staff.inbox = function(q, me){ var sc = inScope(me), l = inList(me, sc); if (!l) return { on: false, list: [] }; var s = (seenRow(me) || {}).at || '', nm = {}, who = {};
+    E.rows('Students').forEach(function(x){ nm[x.id] = x; }); E.rows('Users').forEach(function(u){ who[u.username] = u.name; });
+    var out = l.sort(function(a, b){ return a.date + a.at < b.date + b.at ? 1 : -1; }).slice(0, 300).map(function(x){ var st = nm[x.sid] || {}; return { id: x.id, name: ((st.first || '') + ' ' + (st.last || '')).trim() || x.sid, cls: x.cls, date: x.date, type: x.type, note: x.note, act: x.act, by: who[x.by] || 'Teacher', fresh: x.by !== me.username && x.at > s, dmact: x.dmact || '', dmnote: x.dmnote || '', closed: x.closed === '1', dmby: who[x.dmby] || '', sid: x.sid, talk: x.talk || '', reply: x.reply || '', pname: who[x.talkby] || '', det: x.detdate || '', detdone: x.detdone || '', period: x.period || '', at: x.at }; });
+    if (q.seen) E.lock(function(){ var r = seenRow(me), t = E.now(); if (r) { r.at = t; E.set('Seen', r); } else E.add('Seen', [{ username: me.username, at: t }]); });
+    return { on: true, dm: sc.dm, dmacts: DMACTS, list: out, watch: watch(l).map(function(w){ var st = nm[w.sid] || {}; return { sid: w.sid, name: ((st.first || '') + ' ' + (st.last || '')).trim() || w.sid, cls: w.cls, n: w.n }; }) }; };
+  staff.dmAct = function(q, me){ if (me.username !== dmUser() && me.role !== 'admin') fail('Only the Discipline Master can do this.');
+    var a = String(q.act || '').trim(), n = String(q.note || '').trim(); if (a && DMACTS.indexOf(a) < 0) fail('Choose an action from the list.'); if (n.length > 300) fail('That note is too long.'); if (!a && !n && !q.closed) fail('Choose the action that was taken.'); var dd = a === 'Detention' ? String(q.detdate || '') : ''; if (dd && !isDate(dd)) fail('Choose the day of the detention.'); if (dd && (dd < plus(kiToday(), -30) || dd > plus(kiToday(), 60))) fail('Choose a detention day near today.');
+    return E.lock(function(){ var o = find('Behaviour', function(x){ return x.id === q.id; })[0]; if (!o || o.kind !== 'Concern') fail('That record was not found.'); if (o.detdate !== dd) o.detdone = ''; o.detdate = dd; o.dmact = a; o.dmnote = n; o.closed = q.closed ? '1' : ''; o.dmby = me.username; o.dmat = E.now(); E.set('Behaviour', o); log(me, 'dmAct', o.id); return {}; }); };
+  // One student's whole discipline record: for the Discipline Master, the administrators and the teachers of the class.
+  staff.record = function(q, me){ var st = find('Students', function(x){ return x.id === q.sid; })[0]; if (!st) fail('That student was not found.'); if (me.role !== 'admin' && me.username !== dmUser()) canClass(me, st.cls);
+    var who = {}; E.rows('Users').forEach(function(u){ who[u.username] = u.name; });
+    var l = find('Behaviour', function(x){ return x.sid === st.id; }).sort(function(a, b){ return a.date + a.at < b.date + b.at ? 1 : -1; }).map(function(x){ return { id: x.id, date: x.date, kind: x.kind, type: x.type, note: x.note, act: x.act, by: who[x.by] || 'Teacher', hidden: x.show === '0', dmact: x.dmact || '', dmnote: x.dmnote || '', closed: x.closed === '1', talk: x.talk || '', reply: x.reply || '', pname: who[x.talkby] || '', det: x.detdate || '', detdone: x.detdone || '', period: x.period || '', at: x.at }; });
+    var fm = forms()[st.cls]; return { student: { id: st.id, first: st.first, last: st.last, cls: st.cls, sex: st.sex || '' }, form: fm ? fm.name : '', dm: who[dmUser()] || '', list: l, good: l.filter(function(x){ return x.kind === 'Good'; }).length, concern: l.filter(function(x){ return x.kind === 'Concern'; }).length, det: l.filter(function(x){ return x.det; }).length, today: kiToday() }; };
+  // Detention list for one day: every teacher can see it and tick who came.
+  staff.detentions = function(q, me){ var d = q.date && isDate(q.date) ? q.date : kiToday(), nm = {}, who = {}; E.rows('Students').forEach(function(x){ nm[x.id] = x; }); E.rows('Users').forEach(function(u){ who[u.username] = u.name; });
+    var all = find('Behaviour', function(x){ return x.detdate; }), days = {}; all.forEach(function(x){ if (x.detdate >= kiToday()) days[x.detdate] = (days[x.detdate] || 0) + 1; });
+    return { date: d, today: kiToday(), days: Object.keys(days).sort().slice(0, 20).map(function(k){ return [k, days[k]]; }), list: all.filter(function(x){ return x.detdate === d; }).map(function(x){ var st = nm[x.sid] || {}; return { id: x.id, name: ((st.first || '') + ' ' + (st.last || '')).trim() || x.sid, cls: x.cls, type: x.type, note: x.note, by: who[x.by] || 'Teacher', done: x.detdone || '' }; }).sort(function(a, b){ return (a.cls + a.name).localeCompare(b.cls + b.name); }) }; };
+  staff.detMark = function(q, me){ var v = q.came === true ? '1' : q.came === false ? '0' : ''; return E.lock(function(){ var o = find('Behaviour', function(x){ return x.id === q.id; })[0]; if (!o || !o.detdate) fail('That detention was not found.'); if (o.detdate > kiToday()) fail('You can tick it on the day of the detention.'); o.detdone = v; E.set('Behaviour', o); log(me, 'detMark', o.id + ' ' + v); return {}; }); };
+  // Monthly discipline report for the principal and the Discipline Master.
+  staff.monthly = function(q, me){ if (me.role !== 'admin' && me.username !== dmUser()) fail('Only the Discipline Master and the administrators can open this report.'); var m = /^\d{4}-\d{2}$/.test(q.month || '') ? q.month : kiToday().slice(0, 7);
+    var l = find('Behaviour', function(x){ return x.date.slice(0, 7) === m; }), cl = {}, ty = {}, gd = {};
+    l.forEach(function(x){ var c = cl[x.cls] = cl[x.cls] || { cls: x.cls, good: 0, concern: 0, det: 0, open: 0 }; if (x.kind === 'Good') { c.good++; gd[x.type] = (gd[x.type] || 0) + 1; } else { c.concern++; ty[x.type] = (ty[x.type] || 0) + 1; if (x.closed !== '1') c.open++; } if (x.detdate) c.det++; });
+    var dets = find('Behaviour', function(x){ return x.detdate && x.detdate.slice(0, 7) === m; }), top = function(o){ return Object.keys(o).map(function(k){ return [k, o[k]]; }).sort(function(a, b){ return b[1] - a[1]; }); };
+    return { month: m, classes: Object.keys(cl).sort().map(function(k){ return cl[k]; }), concerns: top(ty), goods: top(gd), good: l.filter(function(x){ return x.kind === 'Good'; }).length, concern: l.filter(function(x){ return x.kind === 'Concern'; }).length, open: l.filter(function(x){ return x.kind === 'Concern' && x.closed !== '1'; }).length, det: dets.length, came: dets.filter(function(x){ return x.detdone === '1'; }).length, missed: dets.filter(function(x){ return x.detdone === '0'; }).length }; };
+  staff.delBehaviour = function(q, me){ return E.lock(function(){ var o = find('Behaviour', function(x){ return x.id === q.id; })[0]; if (!o) fail('That record was not found.'); if (me.role !== 'admin' && o.by !== me.username) fail('Only the teacher who wrote this can delete it.'); E.del('Behaviour', o); log(me, 'delBehaviour', [o.sid, o.date, o.type].join(' ')); return {}; }); };
+  // who is away on one day, in the classes this person may see
+  staff.absent = function(q, me){ if (!isDate(q.date)) fail('Choose a date.'); if (!periodsOn(q.date)) fail('There is no school on Saturday and Sunday. Choose another day.'); var an = notesOn(q.date), recs = {}; find('Attendance', function(r){ return r.date === q.date; }).forEach(function(r){ recs[r.cls] = parse(r.marks); });
+    return { classes: myClasses(me).map(function(c){ var st = roll(c), m = recs[c] || {}, done = [], away = []; st.forEach(function(s){ var d = m[s.id] || ''; for (var i = 0; i < d.length; i++) if (CODES.indexOf(d[i]) >= 0 && done.indexOf(i + 1) < 0) done.push(i + 1); if (/[ASE]/.test(d) || an[s.id]) away.push({ first: s.first, last: s.last, day: d, note: an[s.id] || '' }); }); return { cls: c, size: st.length, done: done.sort(), away: away }; }) }; };
+  // Report cards of a whole class: for administrators, and for the form teacher of that class.
+  staff.cards = function(q, me){ var c = normClass(q.cls); if (me.role !== 'admin' && !duties(me).some(function(d){ return d.cls === c && d.subject === FORM; })) fail('Only the form teacher of this class can open its report cards.'); termSpan(c, q.term); var src = source(); src.many = 1; var l = roll(c).map(function(s){ return report(s.id, src); }), sg = l[0] && l[0].signed[q.term], hs = {}; l.forEach(function(x){ var b = x.formBy[q.term]; if (b && own(hs, b) === null) hs[b] = handOf(b); }); return { hands: hs, list: l, signed: sg || null, sig: sg ? sigImg() : undefined, canSign: isPrincipal(me) }; };
+  staff.mySign = function(q, me){ return { img: handOf(me.username) }; };
+  staff.saveSign = function(q, me){ if (!isForm(me)) fail('Only a form teacher adds a signature here.'); var v = String(q.img || ''); if (v && (v.length > 24000 || !/^data:image\/png;base64,[A-Za-z0-9+\/]+=*$/.test(v))) fail('That signature could not be saved. Clear it and draw it again.');
+    return E.lock(function(){ var o = find('Signatures', function(x){ return x.username === me.username; })[0]; if (!v) { if (o) E.del('Signatures', o); } else if (o) { o.img = v; o.at = E.now(); E.set('Signatures', o); } else E.add('Signatures', [{ username: me.username, img: v, at: E.now() }]); log(me, v ? 'saveSign' : 'delSign', ''); return {}; }); };
+  staff.signCards = function(q, me){ if (!isPrincipal(me)) fail('Only the principal can sign the reports.'); var c = normClass(q.cls); realClass(c, ''); if (!/^\d{4} Term [123]$/.test(q.term)) fail('Choose a term.'); termSpan(c, q.term);
+    return E.lock(function(){ unsign(c, q.term); if (q.sign !== false) E.add('Signed', [{ cls: c, term: q.term, by: me.username, name: me.name, at: E.now() }]); log(me, q.sign === false ? 'unsignCards' : 'signCards', c + ' ' + q.term); return {}; }); };
+  // attendance and averages for one term. Teachers get their own classes and only the subjects they teach.
+  staff.summary = function(q, me){ var mine = myClasses(me), src = source(), du = me.role === 'admin' ? null : duties(me);
+    return { classes: mine.map(function(c){ var sp = termSpan(c, q.term), st = roll(c), n = {}, w = {}; st.forEach(function(s){ n[s.id] = { all: 0, A: 0 }; w[s.id] = {}; });
+      if (sp) src.att.forEach(function(r){ if (r[0] < sp[0] || r[0] > sp[1]) return; for (var id in r[1]) { if (!own(n, id)) continue; var d = r[1][id]; for (var i = 0; i < d.length; i++) if (CODES.indexOf(d[i]) >= 0) { n[id].all++; if (d[i] === 'A') n[id].A++; } } });
+      src.ass.forEach(function(x){ var a = x[0]; if (a.term !== q.term) return; if (du && !du.some(function(d){ return d.cls === c && (d.subject === a.subject || d.subject === FORM); })) return; for (var id in x[1]) if (own(w, id)) (w[id][a.subject] = w[id][a.subject] || []).push([a.date, +x[1][id] / +a.max * 100]); });
+      var T = 0, A = 0, av = [], help = [], avg = function(l){ return l.reduce(function(z, v){ return z + v; }, 0) / l.length; };
+      st.forEach(function(s){ var why = [], k = n[s.id], per = []; T += k.all; A += k.A; if (k.all >= 10 && k.A / k.all >= .1) why.push('Absent in ' + k.A + ' of ' + k.all + ' periods');
+        Object.keys(w[s.id]).sort().forEach(function(u){ var l = w[s.id][u].sort(function(a, b){ return a[0] < b[0] ? -1 : 1; }).map(function(v){ return v[1]; }), m = avg(l); per.push(m); if (m < 50) why.push(u + ' average is ' + Math.round(m) + '%'); if (l.length >= 3) { var last = l[l.length - 1], before = avg(l.slice(0, -1)); if (before - last >= 20) why.push(u + ' fell from about ' + Math.round(before) + '% to ' + Math.round(last) + '%'); } });
+        if (per.length) av.push(avg(per)); if (why.length) help.push({ first: s.first, last: s.last, why: why }); });
+      return { cls: c, size: st.length, periods: T, rate: T ? Math.round((T - A) / T * 100) : null, average: av.length ? Math.round(avg(av)) : null, marked: av.length, help: help }; }) }; };
+
+  var admin = {
+    events: function(){ return { list: E.rows('Events').map(function(x){ return { id: x.id, title: x.title, from: x.from, to: x.to }; }).sort(function(a, b){ return a.from < b.from ? -1 : 1; }) }; },
+    saveEvent: function(q, me){ var t = str(q.title, 80, 'name for this event'); if (!isDate(q.from)) fail('Choose the first day.'); var to = q.to || q.from; if (!isDate(to) || to < q.from) fail('The last day must be the same as the first day, or after it.'); return E.lock(function(){ if (E.rows('Events').length >= 200) fail('There are too many events. Delete some old ones.'); E.add('Events', [{ id: 'V' + E.uuid().slice(0, 12), title: t, from: q.from, to: to }]); E.cacheDel('dates'); log(me, 'saveEvent', t); return {}; }); },
+    delEvent: function(q, me){ return E.lock(function(){ var o = find('Events', function(x){ return x.id === q.id; })[0]; if (!o) fail('That event was not found.'); E.del('Events', o); E.cacheDel('dates'); log(me, 'delEvent', o.title); return {}; }); },
+    allNotices: function(){ return { list: E.rows('Notices').map(function(n){ return { id: n.id, title: n.title, text: n.text, until: n.until, who: n.who }; }).reverse() }; },
+    saveNotice: function(q, me){ var t = str(q.title, 80, 'title'), x = str(q.text, 600, 'message'); if (!isDate(q.until)) fail('Choose the last day to show this notice.'); if (['all','parents'].indexOf(q.who) < 0) fail('Choose who can see this notice.');
+      return E.lock(function(){ var o = q.id ? find('Notices', function(n){ return n.id === q.id; })[0] : null; if (q.id && !o) fail('That notice was not found.'); var r = o || { id: 'N' + E.uuid().slice(0, 12), at: E.now() }; r.title = t; r.text = x; r.until = q.until; r.who = q.who; r.by = me.username;
+        if (o) E.set('Notices', r); else E.add('Notices', [r]); E.cacheDel('notices'); log(me, 'saveNotice', t); return {}; }); },
+    delNotice: function(q, me){ return E.lock(function(){ var o = find('Notices', function(n){ return n.id === q.id; })[0]; if (!o) fail('That notice was not found.'); E.del('Notices', o); E.cacheDel('notices'); log(me, 'delNotice', o.title); return {}; }); },
+    backup: function(q, me){ if (!E.backup) fail('Backups work only with the real Google Sheet.'); var d = E.backup(true); log(me, 'backup', d); return { last: d }; },
+    lastBackup: function(){ return { last: E.lastBackup ? E.lastBackup() : '' }; },
+    delForgot: function(q, me){ return E.lock(function(){ answered(String(q.username || '')); log(me, 'delForgot', q.username); return {}; }); },
+    people: function(q, me){ if (E.slipTabs) E.slipTabs(); if (E.fresh) E.fresh(); if (waiting().length) E.lock(function(){ adopt(waiting().slice(0, 15)); }); return { students: E.rows('Students').map(function(s){ return { id: s.id, first: s.first, last: s.last, cls: s.cls, active: s.active !== '0', sex: s.sex || '' }; }), asked: asked().map(function(x){ return { username: x.username, at: x.at }; }),
+      users: E.rows('Users').map(function(u){ return { username: u.username, name: u.name, role: u.role, active: u.active !== '0', forms: u.role === 'teacher' ? duties(u).filter(function(d){ return d.subject === FORM; }).map(function(d){ return d.cls; }) : undefined, must: u.must === '1', links: u.role === 'teacher' ? given(u) : u.role === 'admin' ? [u.links] : links(u), teach: u.role === 'admin' ? duties(u) : undefined, fixed: u.role === 'admin' && (u.username === owner() || me.username !== owner()) }; }) }; },
+    addStudents: function(q, me){ return E.lock(function(){ if (E.fresh) E.fresh(); var all = E.rows('Students'), n = all.reduce(function(m, s){ return Math.max(m, +s.id.slice(1) || 0); }, 0), seen = {}, out = [], skip = 0;
+      all.forEach(function(s){ seen[(s.first + '|' + s.last + '|' + s.cls).toLowerCase()] = 1; });
+      if (!q.list || !q.list.length) fail('Add at least one student.'); if (q.list.length > 300) fail('Add at most 300 students at a time.');
+      q.list.forEach(function(x){ var r = { first: str(x.first, 40, 'first name'), last: String(x.last || '').trim().slice(0, 40), cls: normClass(x.cls), active: '1', sex: sexOf(x.sex) }; realClass(r.cls, ' for ' + r.first); var k = (r.first + '|' + r.last + '|' + r.cls).toLowerCase(); if (seen[k]) { skip++; return; } seen[k] = 1; n++; r.id = E.nextId ? E.nextId(r.cls) : 'S' + ('000' + n).slice(-4); out.push(r); });
+      if (out.length) E.add('Students', out); log(me, 'addStudents', String(out.length)); return { added: out.length, skipped: skip }; }); },
+    saveStudent: function(q, me){ return E.lock(function(){ if (E.fresh) E.fresh(); var s = find('Students', function(r){ return r.id === q.id; })[0]; if (!s) fail('That student was not found.'); s.first = str(q.first, 40, 'first name'); s.last = String(q.last || '').trim().slice(0, 40); s.cls = normClass(q.cls); realClass(s.cls, ''); s.active = q.active === false ? '0' : '1'; if (q.sex !== undefined) s.sex = sexOf(q.sex); E.set('Students', s); log(me, 'saveStudent', s.id); return {}; }); },
+    addUser: function(q, me){ return E.lock(function(){ if (['teacher','parent'].indexOf(q.role) < 0) fail('Choose teacher or parent.'); var u = uname(q.username); if (user(u)) fail('That username is already used. Choose another.');
+      var l = q.role === 'teacher' ? subjFor(parseDuties(q.links)) : parseKids(q.links); if (!l.length) fail('Give this teacher at least one class and subject.');
+      var p = tempPw(q.name, q.role), r = { username: u, name: str(q.name, 60, 'name'), role: q.role, active: '1', links: l.join(';'), ver: '0' }; setPw(r, p, true); E.add('Users', [r]); E.cacheDel('forms'); if (E.slipAdd) { var sn = {}; E.rows('Students').forEach(function(s){ sn[s.id] = s; }); E.slipAdd(r, l.map(function(x){ if (q.role === 'teacher') { var i = x.indexOf(':'); return [x.slice(0, i), x.slice(i + 1)]; } var s = sn[x] || {}; return [((s.first || '') + ' ' + (s.last || '')).trim(), s.cls || '']; }), p, me.name); } log(me, 'addUser', u); return { username: u, password: p }; }); },
+    // Classes and subjects that an administrator teaches. The main administrator sets them for anyone; another administrator only for themselves.
+    setTeach: function(q, me){ return E.lock(function(){ var r = user(q.username); if (!r || r.role !== 'admin') fail('That administrator was not found.'); if (r.username !== me.username && me.username !== owner()) fail('Only the main administrator can change this for someone else.');
+      var l = (q.links || []).length ? subjFor(parseDuties(q.links)) : []; if (l.length > 12) fail('Choose up to 12 classes and subjects.'); r.teach = l.join(';'); E.set('Users', r); E.cacheDel('forms'); log(me, 'setTeach', r.username); return { teach: duties(r) }; }); },
+    saveUser: function(q, me){ return E.lock(function(){ var r = target(q, me); r.name = str(q.name, 60, 'name'); if (r.role !== 'admin') r.links = (r.role === 'teacher' ? subjFor(parseDuties(q.links)) : parseKids(q.links)).join(';'); r.active = q.active === false ? '0' : '1'; if (r.active === '0') r.ver = String(+r.ver + 1); E.set('Users', r); if (E.slipPut) E.slipPut(r); E.cacheDel('forms'); log(me, 'saveUser', r.username); return {}; }); },
+    // Makes accounts from the 'Add parents' and 'Add teachers' tabs. One row is always one account, so two parents with the same name are never joined.
+    importUsers: function(q, me){ if (!E.slips) fail('This works only with the real Google Sheet.'); return E.lock(function(){ if (E.fresh) E.fresh(); var w = waiting(), got = adopt(w.slice(0, 15)); if (w.length) return { made: got.made, bad: got.bad, more: w.length > 15 || E.slips().some(function(r){ return !r.username && (r.name || r.kids.length || r.pairs.length) && !/^Please fix/.test(r.result); }) };
+      var todo = E.slips().filter(function(r){ return !r.username && (r.name || r.kids.length || r.pairs.length); }), taken = {}, studs = E.rows('Students').filter(function(s){ return s.active !== '0'; }), made = [], bad = [], more = false, cls = E.classList();
+      E.rows('Users').forEach(function(u){ taken[u.username] = 1; }); E.slips().forEach(function(x){ if (x.username) taken[x.username] = 1; });
+      todo.forEach(function(r){ var l;
+        try {
+          l = slipLinks(r, studs, cls, smap().by);
+        } catch (e) { if (!e.user) throw e; bad.push({ name: r.name || 'Row ' + r._r, why: e.message }); E.slipSet(r, '', '', 'Please fix: ' + e.message); return; }
+        if (made.length >= 15) { more = true; return; }
+        var u = slipName(r.name, taken), p = tempPw(r.name, r.role), x = { username: u, name: String(r.name).trim(), role: r.role, active: '1', links: l.join(';'), ver: '0' }; setPw(x, p, true); made.push([r, x, p]);
+      });
+      if (made.length) { E.add('Users', made.map(function(m){ return m[1]; })); made.forEach(function(m){ E.slipSet(m[0], m[1].username, m[2], 'Ready. Account made. ' + give(m[1].role)); }); log(me, 'importUsers', made.map(function(m){ return m[1].username; }).join(' ')); }
+      return { made: made.length, bad: bad, more: more }; }); },
+    resetPw: function(q, me){ return E.lock(function(){ var r = target(q, me); var p = tempPw(r.name, r.role); setPw(r, p, true); E.set('Users', r); unlock(r.username); answered(r.username); if (E.slipDone) E.slipDone(r.username, 'New password was made on the website'); log(me, 'resetPw', r.username); return { username: r.username, password: p }; }); }
+  };
+
+  function own(o, k){ return Object.prototype.hasOwnProperty.call(o, k) ? o[k] : null; }
+  return function(q){
+    try {
+      var a = String(q && q.action || ''), f = own(open, a); if (f) return f(q);
+      var v = q.token && E.cacheGet('s' + E.hmac('s' + String(q.token))); v = v ? v.split('|') : null;
+      var me = v && user(v[0]);
+      if (!me || me.ver !== v[1] || me.active === '0') return { error: 'Please sign in again.', signin: true };
+      if (me.role !== 'parent') E.cacheSet('s' + E.hmac('s' + String(q.token)), me.username + '|' + me.ver, 21600); // stays signed in while in use
+      if ((f = own(any, a))) return f(q, me);
+      if (me.must === '1') return { error: 'Choose a new password first.', must: true };
+      f = me.role === 'parent' ? own(parent, a) : own(staff, a) || (me.role === 'admin' ? own(admin, a) : null);
+      if (!f) return { error: 'You do not have access to that.' };
+      return f(q, me);
+    } catch (e) { if (e.user) return { error: e.message }; if (E.oops) E.oops(e); return { error: 'Something went wrong on the server. Nothing was changed by this try. Please try again.' }; }
+  };
+}
