@@ -40,7 +40,12 @@ function holidays_(){ var o = {}; ENV.rows('Events').forEach(function(x){ if (!/
 function removeHolidays(){ var ss = book_(), hol = holidays_(), cut = 0; formTabs_(ss).forEach(function(s){ var N = s.getLastColumn() - LEFT; if (N < 1) return; var keys = s.getRange(HEAD, LEFT + 1, 1, N).getValues()[0], runs = [];
     keys.forEach(function(k, j){ var d = String(k).split('|')[0]; if (hol[d]) { var c = LEFT + 1 + j, x = runs[runs.length - 1]; if (x && x[1] === c - 1) x[1] = c; else runs.push([c, c]); } });
     runs.reverse().forEach(function(r){ s.deleteColumns(r[0], r[1] - r[0] + 1); cut += r[1] - r[0] + 1; }); });
-  console.log('Finished. ' + cut + ' holiday columns were taken out of the class tabs.'); }
+  formTabs_(ss).forEach(function(s){ relabel_(s); }); console.log('Finished. ' + cut + ' holiday columns were taken out of the class tabs.'); }
+// Writes "Term 1, week 7" above the first day of each week, when that label was lost.
+function relabel_(s){ var N = s.getLastColumn() - LEFT; if (N < 1) return; var wk = {}; slots_(normClass(s.getName())).forEach(function(x){ if (x) wk[x.date] = x.term + ', week ' + x.week; });
+  var keys = s.getRange(HEAD, LEFT + 1, 1, N).getValues()[0], top = s.getRange(1, LEFT + 1, 1, N).getValues()[0], last = '', fix = 0;
+  keys.forEach(function(k, j){ var w = wk[String(k).split('|')[0]] || ''; if (w && w !== last && top[j] === '') { s.getRange(1, LEFT + 1 + j).setValue(w); fix++; } if (k !== '') last = w; else last = ''; }); return fix; }
+function relabelAll(){ var n = 0; formTabs_(book_()).forEach(function(s){ n += relabel_(s) || 0; }); console.log('Finished. ' + n + ' week labels were written.'); }
 function slots_(cls){ var y = (/^Year (\d+)/.exec(cls) || [])[1], out = [], M = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'], D = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
   var hol = holidays_(); calendar_().filter(function(t){ return /^Term/.test(t[0]) && t[1].split(/\D+/).indexOf(y) >= 0; }).sort(function(a, b){ return a[2] < b[2] ? -1 : 1; }).forEach(function(t, k){ if (k) out.push(null); var wk = 1;
     for (var d = Date.parse(t[2]); d <= Date.parse(t[3]); d += 864e5) { var x = new Date(d), iso = x.toISOString().slice(0, 10), n = hol[iso] ? 0 : periodsOn(iso); if (x.getUTCDay() === 1 && iso !== t[2]) wk++;
