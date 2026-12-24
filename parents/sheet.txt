@@ -128,7 +128,7 @@ function parse(s){ try { return JSON.parse(s) || {}; } catch (e) { return {}; } 
 function normClass(c){ return String(c || '').toUpperCase().replace(/[;:]/g,' ').replace(/\s+/g,' ').trim().slice(0,24).replace(/^([A-Z]{2,})(\d)/,'$1 $2').replace(/(\d) ([A-Z])$/,'$1$2').replace(/\b([A-Z])([A-Z]+)\b/g, function(m,a,b){ return a + b.toLowerCase(); }); }
 function idStart(c){ var m = /^(?:Form|Year) (\d+) ?([A-Za-z]?)/.exec(c); return 'SLHS' + (m ? m[1] + m[2].toUpperCase() : ''); }
 function idNext(c, ids){ var s = idStart(c), max = 0; ids.forEach(function(i){ var n = String(i).slice(s.length); if (String(i).indexOf(s) === 0 && /^\d{3,}$/.test(n)) max = Math.max(max, +n); }); return s + ('00' + (max + 1)).slice(max + 1 > 999 ? -4 : -3); }
-function isClass(c){ return /^(Form|Year) \S/.test(c); }
+function isClass(c){ return /^(Form|Year) \d/.test(c); }
 function putMark(s, p, c){ s = String(s || '').slice(0, 7); while (s.length < 7) s += '-'; return s.slice(0, p - 1) + (c || '-') + s.slice(p); }
 function mergeDay(a, b){ if (!a) return b; var o = ''; for (var i = 0; i < 7; i++) o += b[i] && b[i] !== '-' ? b[i] : a[i] || '-'; return o; }
 function dist(a, b){ var p = [], i, j; for (j = 0; j <= b.length; j++) p[j] = j; for (i = 1; i <= a.length; i++) { var q = [i]; for (j = 1; j <= b.length; j++) q[j] = Math.min(p[j] + 1, q[j-1] + 1, p[j-1] + (a[i-1] === b[j-1] ? 0 : 1)); p = q; } return p[b.length]; }
