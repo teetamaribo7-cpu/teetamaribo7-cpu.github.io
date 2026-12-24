@@ -2,7 +2,7 @@
 // the server's AI writes the plan in the school's form, the teacher checks it and saves it as Word or PDF.
 'use strict';
 const { teach, clsSel, opts, subs, at, M, esc, api, APP, $, $$ } = window.SLHS;
-const LP_KEY = 'slhs-lp-1', LP = { plan: null, file: null, text: '', name: '' };
+const LP_KEY = 'slhs-lp-2', LP = { plan: null, file: null, text: '', name: '' };
 const lpStore = () => { try { return JSON.parse(localStorage.getItem(LP_KEY)) || { schemes: {}, plans: [] } } catch { return { schemes: {}, plans: [] } } };
 const lpSave = o => { try { localStorage.setItem(LP_KEY, JSON.stringify(o)); return true } catch { return false } };
 
@@ -55,31 +55,52 @@ function zip(files) {
   return new Blob([...parts, ...dir, new Uint8Array(e.buffer)], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
 }
 const xe = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
-const wr = (t, o = {}) => `<w:r>${o.b || o.sz || o.c ? `<w:rPr>${o.b ? '<w:b/>' : ''}${o.c ? `<w:color w:val="${o.c}"/>` : ''}${o.sz ? `<w:sz w:val="${o.sz}"/>` : ''}</w:rPr>` : ''}${String(t ?? '').split('\n').map((l, i) => (i ? '<w:br/>' : '') + `<w:t xml:space="preserve">${xe(l)}</w:t>`).join('')}</w:r>`;
-const wp = (runs, o = {}) => `<w:p><w:pPr>${o.c ? '<w:jc w:val="center"/>' : ''}<w:spacing w:before="${o.before ?? 0}" w:after="${o.after ?? 80}"/>${o.num ? '<w:ind w:left="360" w:hanging="360"/>' : ''}</w:pPr>${runs}</w:p>`;
-const wh = t => wp(wr(t, { b: 1, sz: 24, c: '1C2FAE' }), { before: 200, after: 60 });
-const cell = (inner, w, fill) => `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${fill}"/>` : ''}</w:tcPr>${inner || wp('')}</w:tc>`;
-const table = (rows, widths) => `<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(b => `<w:${b} w:val="single" w:sz="4" w:color="8C96B4"/>`).join('')}</w:tblBorders><w:tblCellMar><w:left w:w="90" w:type="dxa"/><w:right w:w="90" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${widths.map(w => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>${rows.map((r, i) => `<w:tr>${r.map((c, j) => cell(c, widths[j], i === 0 && r.head ? 'E8EBFA' : '')).join('')}</w:tr>`).join('')}</w:tbl>`;
+// The look of the school's form: Times New Roman, dark blue bars with white words, light blue table heads, grey labels.
+const NAVY = '1F3864', HEAD = 'DCE6F1', LAB = 'F2F2F2', NONE = 'D9D9D9';
+const wr = (t, o = {}) => `<w:r><w:rPr>${o.b ? '<w:b/>' : ''}${o.c ? `<w:color w:val="${o.c}"/>` : ''}${o.sz ? `<w:sz w:val="${o.sz}"/>` : ''}</w:rPr>${String(t ?? '').split('\n').map((l, i) => (i ? '<w:br/>' : '') + `<w:t xml:space="preserve">${xe(l)}</w:t>`).join('')}</w:r>`;
+const wp = (runs, o = {}) => `<w:p><w:pPr>${o.fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${o.fill}"/>` : ''}<w:spacing w:before="${o.before ?? 0}" w:after="${o.after ?? 40}"/>${o.c ? '<w:jc w:val="center"/>' : ''}</w:pPr>${runs}</w:p>`;
+const band = t => wp(wr(t, { b: 1, c: 'FFFFFF' }), { fill: NAVY, before: 200, after: 80 });
+const stepHead = t => wp(wr(t, { b: 1, sz: 24 }), { before: 160, after: 60 });
+const pts = l => (l && l.length ? l : ['']).map(x => wp(wr(x ? '\u2022  ' + x : ''))).join('');
+const cell = (inner, w, fill, span) => `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${span > 1 ? `<w:gridSpan w:val="${span}"/>` : ''}${fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${fill}"/>` : ''}<w:vAlign w:val="center"/></w:tcPr>${inner || wp('')}</w:tc>`;
+// rows: [[{t | x, w, fill, b, c, span}]]; t is plain text, x is ready paragraphs
+const tbl = (rows, grid) => `<w:tbl><w:tblPr><w:tblW w:w="${grid.reduce((a, b) => a + b, 0)}" w:type="dxa"/><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(b => `<w:${b} w:val="single" w:sz="4" w:color="7F7F7F"/>`).join('')}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="40" w:type="dxa"/><w:left w:w="100" w:type="dxa"/><w:bottom w:w="40" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${grid.map(w => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>${rows.map(r => `<w:tr>${r.map(c => cell(c.x || wp(wr(c.t, { b: c.b, c: c.col })), c.w, c.fill, c.span)).join('')}</w:tr>`).join('')}</w:tbl>` + wp('', { after: 60 });
+const STEPS = ['STEP 1: Introduction / Starter Activity', 'STEP 2: Explicit Teaching (I DO)', 'STEP 3: Guided Practice (We Do)', 'STEP 4: Independent Learning Activity (You Do)'];
+const LEVELS = [['Level 0', 'Prestructural'], ['Level 1', 'Unistructural'], ['Level 2', 'Multi-structural'], ['Level 3', 'Relational'], ['Level 4', 'Extended Abstract']];
+const KINDS = [['diagnostic', 'Diagnostic Assessment'], ['formative', 'Formative Assessment'], ['peer', 'Peer Assessment'], ['self', 'Self-Assessment'], ['practical', 'Practical / Performance Assessment']];
+const total = d => (d.plan.steps || []).reduce((z, s) => z + (+s.minutes || 0), 0) + (+d.plan.exit.minutes || 0);
 function planDocx(d) {
-  const p = d.plan, list = l => (l || []).map((x, i) => wp(wr((i + 1) + '. ') + wr(x), { num: 1, after: 40 })).join('') || wp(''), body = [];
-  body.push(wp(wr('ST LOUIS HIGH SCHOOL', { b: 1, sz: 28, c: '1C2FAE' }), { c: 1, after: 0 }), wp(wr('LESSON PLAN', { b: 1, sz: 26 }), { c: 1, after: 160 }));
-  const det = [['Teacher', d.teacher], ['Subject', d.subject], ['Class', d.cls], ['Date', d.date || ''], ['Time', d.minutes + ' minutes'], ['Strand', p.strand], ['Topic', p.topic], ['Sub-topic', p.subtopic]];
-  body.push(table([0, 2, 4, 6].map(i => [wp(wr(det[i][0], { b: 1 })), wp(wr(det[i][1])), wp(wr(det[i + 1][0], { b: 1 })), wp(wr(det[i + 1][1]))]), [1500, 3200, 1500, 3200]));
-  body.push(wh('Learning outcomes'), wp(wr('By the end of the lesson, students will be able to:')), list(p.outcomes));
-  if (p.prior) body.push(wh('Prior knowledge'), wp(wr(p.prior)));
-  body.push(wh('Teaching and learning materials'), list(p.materials), wh('Lesson steps'));
-  const head = [wp(wr('Stage', { b: 1 })), wp(wr('Time', { b: 1 })), wp(wr('Teacher activity', { b: 1 })), wp(wr('Student activity', { b: 1 }))]; head.head = 1;
-  const rows = [head]; [['Introduction', p.introduction], ['Development', p.development], ['Conclusion', p.conclusion]].forEach(([n, l]) => (l || []).forEach((s, i) => rows.push([wp(i ? '' : wr(n, { b: 1 })), wp(wr(s.minutes + ' min')), wp(wr(s.teacher)), wp(wr(s.students))])));
-  body.push(table(rows, [1500, 900, 3600, 3400]));
-  body.push(wh('Assessment'), list(p.assessment), wh('Homework'), wp(wr(p.homework || 'None.')), wh('Teacher reflection (after the lesson)'), wp(wr('What went well:')), wp(''), wp(wr('What to change next time:')), wp(''));
-  const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body.join('')}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1000" w:right="1000" w:bottom="1000" w:left="1000" w:header="500" w:footer="500" w:gutter="0"/></w:sectPr></w:body></w:document>`;
-  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/><w:sz w:val="22"/></w:rPr></w:rPrDefault></w:docDefaults></w:styles>`;
+  const p = d.plan, W = 9360, b = [], hd = (t, w, o = {}) => ({ t, w, fill: HEAD, b: 1, ...o }), lb = (t, w) => ({ t, w, fill: LAB, b: 1 });
+  b.push(wp(wr(d.subject + ' Lesson Plan', { b: 1, sz: 28, c: NAVY }), { c: 1, after: 160 }));
+  b.push(tbl([[hd('Term: ' + (d.term || '____'), 2340), hd('Week: ' + (d.week || '____'), 2340), hd('Date: ' + (d.date || '____ / ____ / 2027'), 2340), hd('Form: ' + d.cls, 2340)]], [2340, 2340, 2340, 2340]));
+  b.push(tbl([[lb('Strand', 2600), { t: p.strand, w: 6760, b: 1 }], [lb('Sub-strand', 2600), { t: p.substrand + (p.timeframe ? `  (Timeframe: ${p.timeframe})` : ''), w: 6760, b: 1 }]], [2600, 6760]));
+  b.push(tbl([[{ t: 'Lesson Overview', w: W, span: 2, fill: NAVY, b: 1, col: 'FFFFFF' }], [lb('Major Learning outcome', 2600), { t: p.major, w: 6760 }], [lb('Key Learning outcome', 2600), { t: p.key, w: 6760 }], [lb('Specific learning outcomes', 2600), { x: pts(p.slos), w: 6760 }]], [2600, 6760]));
+  b.push(tbl([[lb('Action verbs in the SLO', 3400), { t: p.verbs, w: 5960 }], [lb('SOLO level of the SLO / Competency level', 3400), { t: p.solo, w: 5960 }]], [3400, 5960]));
+  b.push(band('Success Criteria & Marking Rubric'));
+  const rw = [2160, 1440, 1440, 1440, 1440, 1440];
+  b.push(tbl([[{ t: 'Success Criteria\n(What students will do)', w: rw[0], fill: NAVY, b: 1, col: 'FFFFFF' }, ...LEVELS.map((l, i) => ({ x: wp(wr(l[0] + '\n' + l[1].replace('-', '-\u200b'), { b: 1, c: 'FFFFFF', sz: 20 }), { c: 1 }), w: rw[i + 1], fill: NAVY }))],
+    ...(p.rubric || []).map(r => [{ t: r.criterion, w: rw[0], b: 1 }, ...['l0', 'l1', 'l2', 'l3', 'l4'].map((k, i) => r[k] ? { x: wp(wr(r[k], { sz: 20 })), w: rw[i + 1] } : { t: '', w: rw[i + 1], fill: NONE })])], rw));
+  b.push(band('Teaching Approach \u2013 Student Learning Activity'));
+  (p.steps || []).forEach((s, i) => { b.push(stepHead((STEPS[i] || 'STEP ' + (i + 1)) + (s.strategy ? ' \u2014 ' + s.strategy : '') + (i === 1 && p.activity ? ` (${p.activity})` : '')));
+    b.push(tbl([[hd('Teacher Activities', 4680), hd('Student Activities', 4680)], [{ x: pts(s.teacher), w: 4680 }, { x: pts(s.students), w: 4680 }]], [4680, 4680]));
+    b.push(wp(wr('Time Allocation: ', { b: 1 }) + wr(s.minutes + ' minutes'), { after: 100 })); });
+  b.push(wp(wr('Total Lesson Time: ', { b: 1 }) + wr(total(d) + ' minutes' + (p.activity ? ` (${p.activity})` : '')), { before: 60 }));
+  b.push(band('Assessment Method'));
+  b.push(tbl([[{ x: KINDS.map(([k, t]) => wp(wr((p.assessment[k] ? '\u2611 ' : '\u2610 ') + t))).join(''), w: W }], [{ t: p.assessment.note, w: W }]], [W]));
+  b.push(band('Conclusion and Feedback'));
+  b.push(tbl([[hd(`Exit Ticket (${p.exit.minutes} minutes)`, W)], [{ x: (p.exit.questions.length ? p.exit.questions : ['']).map((q, i) => wp(wr(q ? (i + 1) + '. ' + q : ''))).join(''), w: W }], [hd('Expected Responses', W)], [{ x: pts(p.exit.answers), w: W }]], [W]));
+  b.push(band('Targeted and Differentiated Intervention'));
+  b.push(tbl([[hd('Student / Group', 2600), hd('Current SOLO Level', 2200), hd('Targeted Intervention / Next Step', 4560)], ...(p.groups || []).map(g => [{ t: g.group, w: 2600, b: 1 }, { t: g.solo, w: 2200 }, { x: pts(g.steps), w: 4560 }])], [2600, 2200, 4560]));
+  b.push(tbl([[{ t: 'Reflection (After the lesson)', w: W, fill: NAVY, b: 1, col: 'FFFFFF' }], ...['What worked well in this lesson?', 'What challenges did students experience?', 'What did the assessment evidence reveal about student learning?', 'What changes or improvements will you make next time?'].map(q => [{ x: wp(wr(q, { b: 1 })) + wp(''), w: W }])], [W]));
+  b.push(wp(wr('TEACHER SIGNATURE', { b: 1, sz: 24 }), { before: 200, after: 80 }), tbl([[{ x: wp(wr('Teacher Signature')) + wp('') + wp(''), w: 4680 }, { x: wp(wr('Date')) + wp('') + wp(''), w: 4680 }]], [4680, 4680]));
+  const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${b.join('')}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman" w:eastAsia="Times New Roman"/><w:sz w:val="22"/><w:szCs w:val="22"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="40" w:line="240" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults></w:styles>`;
   return zip([['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>'],
     ['_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'],
     ['word/_rels/document.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
     ['word/document.xml', doc], ['word/styles.xml', styles]]);
 }
-const planName = d => `Lesson plan ${d.cls} ${d.subject} ${(d.plan.topic || '').slice(0, 40)}`.replace(/[^A-Za-z0-9 _-]+/g, '').replace(/\s+/g, ' ').trim();
+const planName = d => `Lesson plan ${d.cls} ${d.subject}${d.term ? ' T' + d.term : ''}${d.week ? ' W' + d.week : ''} ${(d.plan.substrand || d.plan.strand || '').replace(/^Sub-strand\s*[\d.]*:?\s*/i, '').slice(0, 40)}`.replace(/[^A-Za-z0-9 _-]+/g, '').replace(/\s+/g, ' ').trim();
 async function saveFile(blob, name) {
   if (APP && APP.save) { const ok = APP.save(name, b64(await blob.arrayBuffer()), blob.type); toast(ok ? `Saved in Downloads: ${name}` : 'Could not save the file. Check the phone has space.'); return }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); toast('Saved: ' + name);
@@ -95,13 +116,14 @@ function vPlan(back) {
 <div class="f">${clsSel(tl)}<label class="full">Subject<select id="lps">${opts(sl, s)}</select></label>
 <label>Lesson length<select id="lpm">${opts([30, 35, 40, 45, 50, 60, 70, 80, 90, 120].map(m => [String(m), m + ' minutes']), String(at.lpm || 40))}</select></label>
 <label>Date of the lesson<input id="lpd" type="date" value="${esc(at.lpd || '')}"></label>
-<label class="full">Topic, week or lesson number (optional)<input id="lpf" maxlength="300" placeholder="For example: Week 3, Lesson 2, or Friction" value="${esc(at.lpf || '')}"></label></div>
+<label>Term<select id="lpt2">${opts([['', '–'], '1', '2', '3'], String(at.lpt || ''))}</select></label><label>Week<select id="lpwk">${opts([['', '–'], ...Array.from({ length: 15 }, (_, i) => String(i + 1))], String(at.lpwk || ''))}</select></label>
+<label class="full">Topic or lesson (optional)<input id="lpf" maxlength="300" placeholder="For example: Lesson 2, or Characteristics of a wave" value="${esc(at.lpf || '')}"></label></div>
 <section style="margin-top:22px"><h2>Scheme of work</h2><p class="soft" id="lpn" style="margin-top:6px">${LP.name ? 'Using: <b>' + esc(LP.name) + '</b>' : 'Upload a Word file, a PDF or a photo, or paste the words.'}</p>
 <label class="tile" style="display:flex;align-items:center;justify-content:center;gap:10px;min-height:58px;margin-top:10px;cursor:pointer;border:2px dashed var(--k10);border-radius:12px">Choose a file or take a photo<input id="lpu" type="file" accept=".docx,.pdf,image/*,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" style="position:absolute;width:1px;height:1px;opacity:0"></label>
 <details style="margin-top:12px"${LP.text && !LP.file ? ' open' : ''}><summary>Or paste the scheme of work</summary><textarea id="lpt" style="margin-top:8px;min-height:150px" placeholder="Paste the weeks, topics and learning outcomes here">${esc(LP.file ? '' : LP.text)}</textarea></details></section>
 <button class="p" id="lpgo" style="width:100%;margin-top:22px;min-height:56px">Make the lesson plan</button><p class="soft" id="lpw" style="margin-top:8px"></p>
-${st.plans.length ? `<section style="margin-top:30px"><h2>My last plans</h2>${st.plans.map((d, i) => `<div class="li"><span><b>${esc(d.plan.topic)}</b><small>${esc(d.cls)} · ${esc(d.subject)}${d.date ? ' · ' + esc(d.date) : ''}</small></span><button data-op="${i}">Open</button></div>`).join('')}</section>` : ''}`;
-  const keep = () => { at.lpm = $('#lpm').value; at.lpd = $('#lpd').value; at.lpf = $('#lpf').value };
+${st.plans.length ? `<section style="margin-top:30px"><h2>My last plans</h2>${st.plans.map((d, i) => `<div class="li"><span><b>${esc(d.plan.substrand || d.plan.strand)}</b><small>${esc(d.cls)} · ${esc(d.subject)}${d.week ? ' · Week ' + esc(d.week) : ''}${d.date ? ' · ' + esc(d.date) : ''}</small></span><button data-op="${i}">Open</button></div>`).join('')}</section>` : ''}`;
+  const keep = () => { at.lpm = $('#lpm').value; at.lpd = $('#lpd').value; at.lpf = $('#lpf').value; at.lpt = $('#lpt2').value; at.lpwk = $('#lpwk').value };
   $('#c').onchange = e => { keep(); at.cls = e.target.value; LP.file = null; LP.text = ''; LP.name = ''; vPlan() };
   $('#lps').onchange = e => { keep(); at.sub = e.target.value; LP.file = null; LP.text = ''; LP.name = ''; vPlan() };
   $$('[data-op]').forEach(b => b.onclick = () => { LP.plan = lpStore().plans[+b.dataset.op]; showPlan() });
@@ -122,7 +144,7 @@ ${st.plans.length ? `<section style="margin-top:30px"><h2>My last plans</h2>${st
     if (!navigator.onLine) return toast('You need internet to make a lesson plan.');
     const b = $('#lpgo'); b.disabled = true; b.textContent = 'Writing the plan… (up to a minute)'; $('#lpw').textContent = '';
     try {
-      const r = await api('lessonPlan', { cls: cl, subject: sub, minutes: +at.lpm, focus: at.lpf, text: LP.file ? '' : LP.text, file: LP.file || undefined, _wait: 150000 });
+      const r = await api('lessonPlan', { cls: cl, subject: sub, minutes: +at.lpm, focus: at.lpf, term: at.lpt, week: at.lpwk, text: LP.file ? '' : LP.text, file: LP.file || undefined, _wait: 150000 });
       LP.plan = { ...r, date: at.lpd, at: new Date().toISOString() };
       const s2 = lpStore(); if (LP.text && !LP.file) s2.schemes[cl + '|' + sub] = { text: LP.text.slice(0, 60000), name: LP.name };
       s2.plans = [LP.plan, ...s2.plans].slice(0, 15); if (!lpSave(s2)) { s2.plans = s2.plans.slice(0, 5); lpSave(s2) }
@@ -130,22 +152,35 @@ ${st.plans.length ? `<section style="margin-top:30px"><h2>My last plans</h2>${st
     } catch (x) { b.disabled = false; b.textContent = 'Make the lesson plan'; $('#lpw').innerHTML = '<b>' + esc(x.message) + '</b>' }
   };
 }
-// The plan on screen. Every part can be changed by tapping it; the change goes into the Word file and the PDF.
+// The plan on screen, in the school form. Tap any part to change it; the change goes into the Word file and the PDF.
+// A list is one point on each line.
 function showPlan() {
-  const d = LP.plan, p = d.plan, ed = (k, v, tag = 'div') => `<${tag} contenteditable="true" data-k="${k}" class="lpe">${esc(v)}</${tag}>`;
-  const lst = (k, l) => `<ol style="margin:6px 0 0;padding-left:22px">${(l || []).map((x, i) => `<li>${ed(k + '.' + i, x, 'span')}</li>`).join('')}</ol>`;
-  const steps = (n, k, l) => (l || []).map((s, i) => `<tr><td>${i ? '' : '<b>' + n + '</b>'}</td><td>${ed(k + '.' + i + '.minutes', s.minutes, 'span')} min</td><td>${ed(k + '.' + i + '.teacher', s.teacher)}</td><td>${ed(k + '.' + i + '.students', s.students)}</td></tr>`).join('');
-  M.innerHTML = `<div class="noprint"><button id="lpb">Back</button><p class="soft" style="margin-top:10px">Tap any part to change it. Then save it.${d.left != null ? ` You can make ${d.left} more today.` : ''}</p>${p.notes ? `<p class="msg">${esc(p.notes)}</p>` : ''}
+  const d = LP.plan, p = d.plan, ed = (k, v, tag = 'div') => `<${tag} contenteditable="true" data-k="${k}" class="lpe">${esc(v)}</${tag}>`, edl = (k, l) => `<div contenteditable="true" data-k="${k}" data-l="1" class="lpe lpl">${(l || []).map(x => `<div>${esc(x)}</div>`).join('') || '<div><br></div>'}</div>`;
+  const band = t => `<div class="lpb">${t}</div>`;
+  M.innerHTML = `<div class="noprint"><button id="lpb">Back</button><p class="soft" style="margin-top:10px">Tap any part to change it. In a list, each line is one point. Then save it.${d.left != null ? ` You can make ${d.left} more today.` : ''}</p>${p.notes ? `<p class="msg">${esc(p.notes)}</p>` : ''}
 <div class="row" style="display:flex;gap:10px;flex-wrap:wrap;margin:12px 0 18px"><button class="p" id="lpw2">Save as Word</button><button class="p" id="lpp">Save as PDF</button><button id="lpa">Make it again</button></div></div>
-<style>.lpd h2{font-size:18px;margin:18px 0 4px;color:var(--blue)}.lpd table{width:100%;border-collapse:collapse;margin-top:8px;font-size:15px}.lpd td,.lpd th{border:1px solid var(--k10);padding:6px;vertical-align:top;text-align:left}.lpd th{background:var(--tint)}.lpe{outline:none;border-radius:4px}.lpe:focus{background:#fff7d6}@media print{.lpd{font-size:12px}.lpd h2{font-size:14px}}</style>
-<div class="lpd"><h1 style="text-align:center;font-size:22px">St Louis High School<br><span style="font-size:18px">Lesson plan</span></h1>
-<table><tr><th>Teacher</th><td>${esc(d.teacher)}</td><th>Subject</th><td>${esc(d.subject)}</td></tr><tr><th>Class</th><td>${esc(d.cls)}</td><th>Date</th><td>${ed('date', d.date || '', 'span')}</td></tr><tr><th>Time</th><td>${esc(d.minutes)} minutes</td><th>Strand</th><td>${ed('strand', p.strand, 'span')}</td></tr><tr><th>Topic</th><td>${ed('topic', p.topic, 'span')}</td><th>Sub-topic</th><td>${ed('subtopic', p.subtopic, 'span')}</td></tr></table>
-<h2>Learning outcomes</h2><p>By the end of the lesson, students will be able to:</p>${lst('outcomes', p.outcomes)}
-${p.prior ? `<h2>Prior knowledge</h2>${ed('prior', p.prior)}` : ''}<h2>Teaching and learning materials</h2>${lst('materials', p.materials)}
-<h2>Lesson steps</h2><table><tr><th style="width:16%">Stage</th><th style="width:11%">Time</th><th>Teacher activity</th><th>Student activity</th></tr>${steps('Introduction', 'introduction', p.introduction)}${steps('Development', 'development', p.development)}${steps('Conclusion', 'conclusion', p.conclusion)}</table>
-<h2>Assessment</h2>${lst('assessment', p.assessment)}<h2>Homework</h2>${ed('homework', p.homework || 'None.')}
-<h2>Teacher reflection (after the lesson)</h2><p>What went well:</p><p style="min-height:40px"></p><p>What to change next time:</p></div>`;
-  $$('.lpe').forEach(e => e.oninput = () => { const k = e.dataset.k.split('.'), v = e.innerText.trim(); if (k[0] === 'date') { d.date = v; return } let o = p; for (let i = 0; i < k.length - 1; i++) o = o[k[i]]; const last = k[k.length - 1]; o[last] = last === 'minutes' ? (+v || 0) : v; const s = lpStore(); const j = s.plans.findIndex(x => x.at === d.at); if (j >= 0) { s.plans[j] = d; lpSave(s) } });
+<style>.lpd{font-family:'Times New Roman',Times,serif;font-size:15px;color:#000}.lpd h1{font-size:22px;color:#1f3864;text-align:center;margin:0 0 10px}.lpd table{width:100%;border-collapse:collapse;margin:0 0 10px}.lpd td,.lpd th{border:1px solid #7f7f7f;padding:4px 6px;vertical-align:top;text-align:left}.lpd th{background:#dce6f1}.lpd .lab{background:#f2f2f2;font-weight:700;width:28%}.lpd .nv{background:#1f3864;color:#fff}.lpd .no{background:#d9d9d9}.lpb{background:#1f3864;color:#fff;font-weight:700;padding:3px 6px;margin:14px 0 8px}.lpd h3{font-size:16px;margin:12px 0 4px}.lpl>div::before{content:'\\2022  '}.lpe{outline:none;min-height:1em}.lpe:focus{background:#fff7d6}.lpd .tm{margin:4px 0 10px}@media print{.lpd table{min-width:0!important}.lpd{font-size:11pt}.lpd tr,.lpd h3{break-inside:avoid}}</style>
+<div class="lpd"><h1>${esc(d.subject)} Lesson Plan</h1>
+<table><tr><th>Term: ${esc(d.term || '____')}</th><th>Week: ${esc(d.week || '____')}</th><th>Date: ${ed('date', d.date || '____ / ____ / 2027', 'span')}</th><th>Form: ${esc(d.cls)}</th></tr></table>
+<table><tr><td class="lab">Strand</td><td><b>${ed('strand', p.strand, 'span')}</b></td></tr><tr><td class="lab">Sub-strand</td><td><b>${ed('substrand', p.substrand, 'span')}</b> (Timeframe: ${ed('timeframe', p.timeframe, 'span')})</td></tr></table>
+<table><tr><th colspan="2" class="nv">Lesson Overview</th></tr><tr><td class="lab">Major Learning outcome</td><td>${ed('major', p.major)}</td></tr><tr><td class="lab">Key Learning outcome</td><td>${ed('key', p.key)}</td></tr><tr><td class="lab">Specific learning outcomes</td><td>${edl('slos', p.slos)}</td></tr></table>
+<table><tr><td class="lab">Action verbs in the SLO</td><td>${ed('verbs', p.verbs)}</td></tr><tr><td class="lab">SOLO level of the SLO / Competency level</td><td>${ed('solo', p.solo)}</td></tr></table>
+${band('Success Criteria &amp; Marking Rubric')}<div style="overflow-x:auto"><table style="min-width:560px"><tr><th class="nv">Success Criteria (What students will do)</th>${LEVELS.map(l => `<th class="nv">${l[0]}<br>${l[1]}</th>`).join('')}</tr>${(p.rubric || []).map((r, i) => `<tr><td><b>${ed('rubric.' + i + '.criterion', r.criterion)}</b></td>${['l0', 'l1', 'l2', 'l3', 'l4'].map(k => `<td class="${r[k] ? '' : 'no'}">${ed('rubric.' + i + '.' + k, r[k])}</td>`).join('')}</tr>`).join('')}</table></div>
+${band('Teaching Approach – Student Learning Activity')}${(p.steps || []).map((s, i) => `<h3>${STEPS[i] || 'STEP ' + (i + 1)} — ${ed('steps.' + i + '.strategy', s.strategy, 'span')}</h3><table><tr><th>Teacher Activities</th><th>Student Activities</th></tr><tr><td>${edl('steps.' + i + '.teacher', s.teacher)}</td><td>${edl('steps.' + i + '.students', s.students)}</td></tr></table><p class="tm"><b>Time Allocation:</b> ${ed('steps.' + i + '.minutes', s.minutes, 'span')} minutes</p>`).join('')}
+<p><b>Total Lesson Time:</b> <span id="lptot">${total(d)}</span> minutes</p>
+${band('Assessment Method')}<table><tr><td>${KINDS.map(([k, t]) => `<label style="display:block;font-weight:400"><input type="checkbox" data-a="${k}" ${p.assessment[k] ? 'checked' : ''} style="width:auto;min-height:0;margin-right:6px">${t}</label>`).join('')}</td></tr><tr><td>${ed('assessment.note', p.assessment.note)}</td></tr></table>
+${band('Conclusion and Feedback')}<table><tr><th>Exit Ticket (${ed('exit.minutes', p.exit.minutes, 'span')} minutes)</th></tr><tr><td><ol style="margin:0;padding-left:22px" contenteditable="true" data-k="exit.questions" data-l="1" class="lpe">${p.exit.questions.map(q => `<li>${esc(q)}</li>`).join('')}</ol></td></tr><tr><th>Expected Responses</th></tr><tr><td>${edl('exit.answers', p.exit.answers)}</td></tr></table>
+${band('Targeted and Differentiated Intervention')}<table><tr><th>Student / Group</th><th>Current SOLO Level</th><th>Targeted Intervention / Next Step</th></tr>${(p.groups || []).map((g, i) => `<tr><td><b>${ed('groups.' + i + '.group', g.group)}</b></td><td>${ed('groups.' + i + '.solo', g.solo)}</td><td>${edl('groups.' + i + '.steps', g.steps)}</td></tr>`).join('')}</table>
+<table><tr><th class="nv">Reflection (After the lesson)</th></tr>${['What worked well in this lesson?', 'What challenges did students experience?', 'What did the assessment evidence reveal about student learning?', 'What changes or improvements will you make next time?'].map(q => `<tr><td><b>${q}</b><br><br></td></tr>`).join('')}</table>
+<h3>TEACHER SIGNATURE</h3><table><tr><td style="width:50%;height:60px">Teacher Signature</td><td>Date</td></tr></table></div>`;
+  const store = () => { const s = lpStore(), j = s.plans.findIndex(x => x.at === d.at); if (j >= 0) { s.plans[j] = d; lpSave(s) } };
+  $$('.lpe').forEach(e => e.oninput = () => {
+    const k = e.dataset.k.split('.'); if (k[0] === 'date') { d.date = e.innerText.trim(); return store() }
+    const v = e.dataset.l ? [...e.children].map(x => x.innerText.trim()).filter(Boolean) : e.innerText.trim();
+    let o = p; for (let i = 0; i < k.length - 1; i++) o = o[k[i]]; const last = k[k.length - 1]; o[last] = last === 'minutes' ? (+v || 0) : v;
+    if (last === 'minutes') $('#lptot').textContent = total(d); store();
+  });
+  $$('[data-a]').forEach(c => c.onchange = () => { p.assessment[c.dataset.a] = c.checked; store() });
   $('#lpb').onclick = () => { LP.plan = null; vPlan() };
   $('#lpa').onclick = () => { LP.plan = null; vPlan() };
   $('#lpw2').onclick = () => saveFile(planDocx(d), planName(d) + '.docx');
